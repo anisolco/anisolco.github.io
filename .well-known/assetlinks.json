@@ -1,0 +1,24 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.anisolco.recallvocab",
+      "sha256_cert_fingerprints": [
+        "22:B7:E6:13:7C:35:C1:7D:BA:13:84:76:95:F5:49:A7:C4:C0:CF:88:3C:7B:AC:E1:D7:2F:45:82:5E:4B:D6:D7",
+        "D1:CB:FB:8C:10:96:59:61:37:80:F3:87:EE:DA:87:DC:58:D0:0E:11:BE:EA:68:79:04:DE:45:A7:D9:EB:DA:C8"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.anisolco.skinguide",
+      "sha256_cert_fingerprints": [
+        "8D:63:A7:6E:82:E2:24:4F:9A:26:B5:72:88:37:54:C0:E3:A3:F0:53:7D:2A:A1:85:52:53:AE:82:49:E8:71:7D",
+        "57:C4:4F:AA:5B:4A:C8:C8:C0:CF:2E:45:7B:C1:28:01:A4:99:10:87:98:67:0B:5B:D3:F1:E3:DB:0F:3D:1D:2E"
+      ]
+    }
+  }
+]
