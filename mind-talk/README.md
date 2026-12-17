@@ -1,5 +1,7 @@
 # 말로그 (Mind Talk) — 1차 프로토타입
 
+공개 URL: https://anisolco.github.io/mind-talk/
+
 AI가 먼저 물어보고, 사용자가 **말로** 답하면, 그 대화가 쌓여 **주제 카드 3~5개**로 정리되는 앱.
 빌드 도구 없는 정적 웹앱이라 `index.html`만 열면 바로 돌아간다. (GitHub Pages 배포판)
 
