@@ -286,8 +286,10 @@
       const x = rand(a.x0 + r * 0.85, a.x1 - r * 0.85);
       const y = rand(a.y0 + r * 0.85, a.y1 - r * 0.85);
       let score = placed.length ? Infinity : 0;
+      // 개수가 적을 땐 여유 있게, 많을 땐 살짝 겹치게
+      const overlap = placed.length <= 8 ? 0.92 : placed.length <= 14 ? 0.78 : 0.64;
       for (const p of placed) {
-        const d = Math.hypot(x - p.x, y - p.y) - (r + p.r) * 0.64; // 0.6 → 살짝 겹침 허용
+        const d = Math.hypot(x - p.x, y - p.y) - (r + p.r) * overlap;
         if (d < score) score = d;
       }
       // 가운데로 모이게(가장자리 공백 방지)
