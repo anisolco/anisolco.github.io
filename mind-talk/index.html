@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>말로그 — AI 대화로 생각이 쌓이는 앱</title>
+<meta name="description" content="AI랑 3분 대화하면 오늘의 생각이 주제 카드로 쌓이는 앱.">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css?v=20261217a">
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast" hidden></div>
+<input type="file" id="import-file" accept="application/json,.json" hidden>
+<script src="data/topics.js?v=20261217a"></script>
+<script src="data/questions.js?v=20261217a"></script>
+<script src="data/followups.js?v=20261217a"></script>
+<script src="ai.js?v=20261217a"></script>
+<script src="app.js?v=20261217a"></script>
+</body>
+</html>
