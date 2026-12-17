@@ -189,6 +189,7 @@
     node.addEventListener('click', (ev) => { ev.stopPropagation(); toggleFocus(item); });
 
     const lv = currentLevel(state.items.size);
+    el.stage.classList.toggle('dense', state.items.size > 14);
     if (lv !== state.level) { state.level = lv; relayout(); }
     return item;
   }

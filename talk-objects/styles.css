@@ -187,6 +187,13 @@ body[data-theme="abstract"] .vignette {
 }
 
 /* 추상 개념은 살짝 작고 옅게 — 사물과 무게 구분 */
+/* 개수가 많아지면 라벨을 조금 줄여 겹침을 줄입니다 */
+#stage.dense .item .label {
+  font-size: calc(var(--sz, 60px) * 0.225);
+  padding: 1px 5px 2px;
+  opacity: 0.9;
+}
+
 .item.is-abstract .chip { opacity: 0.82; }
 .item.is-abstract .emoji { filter: drop-shadow(0 6px 12px var(--shadow)); }
 .item.is-abstract .label { font-weight: 600; }
