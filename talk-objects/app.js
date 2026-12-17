@@ -172,10 +172,10 @@
     node.style.setProperty('--delay', (-rand(0, 6)).toFixed(2) + 's');
     node.style.setProperty('--rot', rand(-7, 7).toFixed(1) + 'deg');
     node.style.zIndex = ++state.z;
+    // 글자 라벨은 화면에 띄우지 않습니다 — 그림만. 낭독기용 이름만 남깁니다.
     node.innerHTML =
       '<div class="float"><div class="chip">' +
-      '<span class="emoji">' + n.e + '</span>' +
-      '<span class="label">' + escapeHtml(n.said || n.w) + '</span>' +
+      '<span class="emoji" role="img" aria-label="' + escapeHtml(n.said || n.w) + '">' + n.e + '</span>' +
       '</div></div>';
     el.stage.appendChild(node);
 
@@ -189,7 +189,6 @@
     node.addEventListener('click', (ev) => { ev.stopPropagation(); toggleFocus(item); });
 
     const lv = currentLevel(state.items.size);
-    el.stage.classList.toggle('dense', state.items.size > 14);
     if (lv !== state.level) { state.level = lv; relayout(); }
     return item;
   }

@@ -171,32 +171,10 @@ body[data-theme="abstract"] .vignette {
   line-height: 1;
   filter: drop-shadow(0 7px 12px var(--shadow)) drop-shadow(0 0 12px var(--halo));
 }
-.item .label {
-  margin-top: calc(var(--sz, 60px) * 0.05);
-  padding: 2px 8px 3px;
-  line-height: 1.32;
-  font-size: calc(var(--sz, 60px) * 0.29);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  background: var(--pill-solid, rgba(255, 255, 255, 0.82));
-  border-radius: 8px;
-  white-space: nowrap;
-  box-shadow: 0 1px 5px rgba(60, 45, 80, 0.10);
-  opacity: 0.94;
-}
 
 /* 추상 개념은 살짝 작고 옅게 — 사물과 무게 구분 */
-/* 개수가 많아지면 라벨을 조금 줄여 겹침을 줄입니다 */
-#stage.dense .item .label {
-  font-size: calc(var(--sz, 60px) * 0.225);
-  padding: 1px 5px 2px;
-  opacity: 0.9;
-}
-
 .item.is-abstract .chip { opacity: 0.82; }
 .item.is-abstract .emoji { filter: drop-shadow(0 6px 12px var(--shadow)); }
-.item.is-abstract .label { font-weight: 600; }
 
 /* 방금 인식된(확정 전) 사물은 흐리게 */
 .item.is-prov .chip { opacity: 0.5; }
@@ -214,11 +192,6 @@ body[data-theme="abstract"] .vignette {
 .item.is-focus .chip {
   transform: rotate(0deg) scale(var(--zoom, 2.6));
   opacity: 1;
-}
-.item.is-focus .label {
-  font-weight: 800;
-  background: var(--pill);
-  box-shadow: 0 6px 20px rgba(60, 45, 80, 0.18);
 }
 
 #focusDim {
