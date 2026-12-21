@@ -168,7 +168,7 @@
     });
     stats.mkDone.forEach(function (m) {
       extra++;
-      lines.push('· 보강 : ' + U.fmtShort(m.absentDate) + ' 결석 → ' + (m.scheduledAt ? U.fmtLocalDateTimeKo(m.scheduledAt) : U.fmtShort(m.doneDate || m.absentDate)) + (m.method ? ' ' + m.method : '') + ' 보강 완료');
+      lines.push('· 보강 : ' + U.fmtShort(m.absentDate) + ' 결석 → ' + (m.scheduledAt ? U.fmtLocalDateTimeKo(m.scheduledAt) : U.fmtShort(m.doneDate || m.absentDate)) + (m.method ? ' ' + m.method + ' 완료' : ' 보강 완료'));
     });
     if (!extra) lines.push('· 이번 달에는 끝낸 재시·보강이 없어요.');
     if (stats.openRt.length) lines.push('· 진행 중인 재시 : ' + stats.openRt.length + '건 — 다음 달에도 끝까지 함께 챙기겠습니다.');

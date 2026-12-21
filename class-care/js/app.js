@@ -999,7 +999,8 @@
   }
 
   function statTile(label, num, unit, sub, tone) {
-    return '<div class="mtile ' + (tone || '') + '"><div class="mtile-label">' + label + '</div><div class="mtile-num">' + (num === null || num === undefined ? '—' : num) + '<span>' + unit + '</span></div><div class="mtile-sub">' + sub + '</div></div>';
+    const none = (num === null || num === undefined);
+    return '<div class="mtile ' + (tone || '') + '"><div class="mtile-label">' + label + '</div><div class="mtile-num">' + (none ? '—' : num) + '<span>' + (none ? '' : unit) + '</span></div><div class="mtile-sub">' + sub + '</div></div>';
   }
 
   function monthlyTiles(s) {
@@ -1243,18 +1244,26 @@
       const pm = line.match(/(01\d)[\s.-]?(\d{3,4})[\s.-]?(\d{4})/);
       if (pm) { phone = pm[1] + '-' + pm[2] + '-' + pm[3]; line = line.replace(pm[0], ' '); }
       line = line.replace(/^[\s•·\-*]+/, '').replace(/^\d+\s*[.)]\s*/, '').trim();
-      let name = '';
+      // 쉼표·탭으로 이름이 여러 개 나열된 경우도 각각 처리
       const parts = line.split(/[\t,/|]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i].replace(/\([^)]*\)/g, '').trim();
-        const first = p.split(/\s+/)[0] || '';
-        if (/^[가-힣A-Za-z]{2,12}$/.test(first)) { name = first; break; }
-      }
-      if (!name) {
+      let lineFound = false;
+      parts.forEach(function (part, pi) {
+        const p = part.replace(/\([^)]*\)/g, '').trim();
+        if (!p || /^[\d\s\-.\.]+$/.test(p)) return;
+        const tokens = p.split(/\s+/).filter(Boolean);
+        let name = '';
+        for (let i = 0; i < tokens.length; i++) {
+          if (/^[가-힣A-Za-z]{2,12}$/.test(tokens[i])) { name = tokens[i]; break; }
+        }
+        if (!name) name = p.replace(/\s+/g, ' ').slice(0, 20);
+        if (!name) return;
+        lineFound = true;
+        out.push({ name: name, phone: pi === 0 ? phone : '' });
+      });
+      if (!lineFound) {
         const fb = line.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
-        if (fb) name = fb.slice(0, 20);
+        if (fb && !/^[\d\s\-.\.]+$/.test(fb)) out.push({ name: fb.slice(0, 20), phone: phone });
       }
-      if (name) out.push({ name: name, phone: phone });
     });
     const seen = {}; const res = [];
     out.forEach(function (o) { if (seen[o.name]) return; seen[o.name] = 1; res.push(o); });
@@ -2021,7 +2030,8 @@
     const at = s.at || [0, 0, 0, null], hw = s.hw || [0, 0, 0, null], w = s.w || [0, null, null, null], r = s.r || [0, null, null, null];
     const g = s.g || [null, null, null, null];
     function tile(label, num, unit, sub) {
-      return '<div class="ptile"><div class="ptile-label">' + label + '</div><div class="ptile-num">' + (num === null || num === undefined ? '—' : num) + '<span>' + unit + '</span></div><div class="ptile-sub">' + sub + '</div></div>';
+      const none = (num === null || num === undefined);
+      return '<div class="ptile"><div class="ptile-label">' + label + '</div><div class="ptile-num">' + (none ? '—' : num) + '<span>' + (none ? '' : unit) + '</span></div><div class="ptile-sub">' + sub + '</div></div>';
     }
     let h = '<div class="ptiles">';
     h += tile('출석률', at[3], '%', '출석 ' + at[0] + ' · 지각 ' + at[1] + ' · 결석 ' + at[2]);
