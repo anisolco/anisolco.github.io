@@ -1124,6 +1124,7 @@
       title: '🔗 학부모 전용 리포트 링크',
       html: '<p>' + U.esc(info.student.name) + ' 학생의 ' + (info.kind === 'monthly' ? U.monthLabel(info.month) + ' 월간 리포트' : U.fmtDateKo(info.date) + ' 일일 리포트') + ' 링크예요. 학부모님은 가입 없이 이 링크만으로 <b>' + U.esc(info.student.name) + ' 학생 리포트만</b> 열람할 수 있어요.</p>'
         + '<textarea id="repLinkBox" class="bulk-ta" rows="4" readonly style="font-size:12px;word-break:break-all">' + U.esc(b.link) + '</textarea>'
+        + '<p style="margin:8px 0 0"><a class="btn btn-outline btn-sm" href="' + U.esc(b.link) + '" target="_blank" rel="noopener">↗ 학부모 화면 미리 열어보기</a></p>'
         + '<p class="muted small">길이 ' + b.link.length + '자 · 링크를 아는 사람은 누구나 열람할 수 있으니 학부모님께만 전달해 주세요.</p>',
       actions: [
         { label: '닫기', kind: 'ghost' },
