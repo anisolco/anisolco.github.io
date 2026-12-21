@@ -990,6 +990,7 @@
         + '<div class="rep-foot"><button type="button" class="btn btn-primary btn-sm" data-act="rep-copy-link" data-rkey="' + rkey + '">💬 카톡용 문구+링크 복사</button>'
         + '<button type="button" class="btn btn-outline btn-sm" data-act="rep-share" data-rkey="' + rkey + '">📤 카카오톡 공유</button>'
         + '<button type="button" class="btn btn-ghost btn-sm" data-act="rep-copy-plain" data-rkey="' + rkey + '">문구만 복사</button>'
+        + '<button type="button" class="btn btn-ghost btn-sm" data-act="rep-link" data-rkey="' + rkey + '">🔗 링크 보기</button>'
         + '<button type="button" class="btn btn-ghost btn-sm" data-act="rep-regen" data-rkey="' + rkey + '">↺ 자동 문구로</button>'
         + (kakaoOn ? '<button type="button" class="btn btn-outline btn-sm kakao-btn" data-act="rep-alimtalk" data-rkey="' + rkey + '">💛 카톡 알림톡</button>' : '')
         + '<span class="rep-meta">' + (rep.customText !== undefined && rep.customText !== null ? '✎ 직접 수정한 문구' : '자동 생성 문구') + '</span></div></div>';
@@ -1060,6 +1061,7 @@
         + '<div class="rep-foot"><button type="button" class="btn btn-primary btn-sm" data-act="rep-copy-link" data-rkey="' + mkey + '">💬 카톡용 문구+링크 복사</button>'
         + '<button type="button" class="btn btn-outline btn-sm" data-act="rep-share" data-rkey="' + mkey + '">📤 카카오톡 공유</button>'
         + '<button type="button" class="btn btn-ghost btn-sm" data-act="rep-copy-plain" data-rkey="' + mkey + '">문구만 복사</button>'
+        + '<button type="button" class="btn btn-ghost btn-sm" data-act="rep-link" data-rkey="' + mkey + '">🔗 링크 보기</button>'
         + '<button type="button" class="btn btn-ghost btn-sm" data-act="rep-regen" data-rkey="' + mkey + '">↺ 자동 문구로</button>'
         + (kakaoOn ? '<button type="button" class="btn btn-outline btn-sm kakao-btn" data-act="rep-alimtalk" data-rkey="' + mkey + '">💛 카톡 알림톡</button>' : '')
         + '<span class="rep-meta">' + (rep.customText !== undefined && rep.customText !== null ? '✎ 직접 수정한 문구' : '자동 생성 문구') + '</span></div></div>';
@@ -1112,6 +1114,22 @@
 
   function isMobileish() {
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
+  }
+
+  async function showReportLink(rkey) {
+    let b;
+    try { b = await reportBundle(rkey); } catch (e) { toast('리포트 링크를 만들지 못했어요.', 'warn'); return; }
+    const info = b.info;
+    openModal({
+      title: '🔗 학부모 전용 리포트 링크',
+      html: '<p>' + U.esc(info.student.name) + ' 학생의 ' + (info.kind === 'monthly' ? U.monthLabel(info.month) + ' 월간 리포트' : U.fmtDateKo(info.date) + ' 일일 리포트') + ' 링크예요. 학부모님은 가입 없이 이 링크만으로 <b>' + U.esc(info.student.name) + ' 학생 리포트만</b> 열람할 수 있어요.</p>'
+        + '<textarea id="repLinkBox" class="bulk-ta" rows="4" readonly style="font-size:12px;word-break:break-all">' + U.esc(b.link) + '</textarea>'
+        + '<p class="muted small">길이 ' + b.link.length + '자 · 링크를 아는 사람은 누구나 열람할 수 있으니 학부모님께만 전달해 주세요.</p>',
+      actions: [
+        { label: '닫기', kind: 'ghost' },
+        { label: '📋 링크 복사', kind: 'primary', onClick: async function () { const ok = await copyText(b.link); toast(ok ? '리포트 링크를 복사했어요.' : '복사하지 못했어요.', ok ? 'ok' : 'warn'); } }
+      ]
+    });
   }
 
   async function shareReport(rkey) {
@@ -1533,6 +1551,7 @@
       case 'm-class': ui.monthClassId = el.dataset.cid || ''; ui.monthStudentId = ''; render(); return;
       case 'rep-copy-link': await copyReportWithLink(el.dataset.rkey); return;
       case 'rep-copy-plain': await copyReportPlain(el.dataset.rkey); return;
+      case 'rep-link': await showReportLink(el.dataset.rkey); return;
       case 'rep-share': await shareReport(el.dataset.rkey); return;
       case 'rep-regen': {
         const rk = el.dataset.rkey; const rep = st.reports[rk];

@@ -75,7 +75,7 @@
       rts.forEach(function (rt) {
         const kindName = rt.testKind === 'reading' ? '리딩' : '단어';
         if (rt.status === 'passed') {
-          lines.push('· ' + kindName + ' 재시 : ' + seqText(rt.attempts) + ' → ' + rt.passedRound + '차 만에 통과했어요! 끝까지 해낸 끈기가 정말 대견합니다 👏');
+          lines.push('· ' + kindName + ' 재시 : ' + seqText(rt.attempts) + ', ' + rt.passedRound + '차 만에 통과했어요! 끝까지 해낸 끈기가 정말 대견합니다 👏');
         } else if (rt.attempts && rt.attempts.length) {
           lines.push('· ' + kindName + ' 재시 : ' + seqText(rt.attempts) + ' — 아직 기준에 조금 못 미쳐 다시 도전할 예정이에요. 선생님이 옆에서 함께 챙기겠습니다.');
           retestOpen = true;
@@ -84,7 +84,7 @@
     }
     rtToday.forEach(function (rt) {
       const kindName = rt.testKind === 'reading' ? '리딩' : '단어';
-      lines.push('· 지난 시험 재시(' + kindName + ') : ' + seqText(rt.attempts) + ' → ' + rt.passedRound + '차 통과! 끝까지 마무리한 모습이 정말 대견해요 👏');
+      lines.push('· 지난 시험 재시(' + kindName + ') : ' + seqText(rt.attempts) + ', ' + rt.passedRound + '차 통과! 끝까지 마무리한 모습이 정말 대견해요 👏');
     });
     if (mk) {
       anyRec = true;
@@ -102,7 +102,10 @@
     }
 
     const close = [];
-    if (hasAbsent) close.push('오늘은 수업에 함께하지 못해 보강으로 이어갈 수 있도록 챙기겠습니다. 편하신 시간을 알려주시면 일정을 맞춰드릴게요.');
+    if (hasAbsent) {
+      if (mk && mk.status === 'done') close.push('오늘은 수업에 함께하지 못했지만 보강까지 잘 마무리했어요. 다음 시간에 더 반갑게 만나요!');
+      else close.push('오늘은 수업에 함께하지 못해 보강으로 이어갈 수 있도록 챙기겠습니다. 편하신 시간을 알려주시면 일정을 맞춰드릴게요.');
+    }
     if (retestOpen) close.push('재시는 아이가 끝까지 해낼 수 있도록 선생님이 옆에서 함께 챙기겠습니다. 가정에서도 따뜻한 응원 부탁드려요.');
     if (hasMissingHw) close.push('다음 시간까지 숙제를 마칠 수 있도록 한 번만 격려해 주세요.');
     if (isLate) close.push('오늘은 조금 늦게 등원했어요. 다음 시간에는 제시간에 반갑게 만날 수 있도록 함께 챙겨주세요.');
