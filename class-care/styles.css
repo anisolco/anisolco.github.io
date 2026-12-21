@@ -405,9 +405,32 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .mtile.sage { background: var(--sage-lighter); }
 .mtile.amber { background: #fdf9ef; }
 .mtile.blue { background: #f4f8fc; }
+.tab-note { font-size: 11px; font-weight: 700; color: var(--sage-deep); background: var(--sage-light); border-radius: 8px; padding: 1px 7px; }
+.tab:not(.active) .tab-note { color: var(--muted); background: #f1f4f0; }
 .mdetail { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 11px; }
 .mdetail-label { font-size: 12px; font-weight: 800; color: var(--muted); }
 .mdetail-sep { width: 1px; height: 14px; background: var(--line); margin: 0 4px; }
+/* 월간 리포트 상세 (단어·리딩 목록 · 문법 · 출결/과제 · 재시/보강 · 월 진도) */
+.mbreak { display: flex; flex-direction: column; gap: 8px; margin-bottom: 11px; }
+.mb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mb-block { border: 1px solid var(--line-2); border-radius: 12px; padding: 9px 11px; background: #fbfcfa; min-width: 0; }
+.mb-head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.mb-head b { font-size: 12.5px; font-weight: 800; color: var(--navy); }
+.mb-sum { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.mb-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mb-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 800; color: var(--navy); background: #f1f5f0; border-radius: 7px; padding: 2px 6px; white-space: nowrap; }
+.mb-chip i { font-style: normal; font-weight: 700; color: var(--muted); }
+.mb-chip.pass { background: var(--sage-light); color: var(--sage-deep); }
+.mb-chip.pass i { color: var(--sage-deep); }
+.mb-chip.fail { background: var(--rose-bg); color: var(--rose); }
+.mb-chip.fail i { color: var(--rose); }
+.mb-chip.round { background: #eef4fb; color: #33567d; }
+.mb-chip.round i { color: #51759d; }
+.mb-chip.none { background: #f4f6f3; color: var(--muted-2); font-weight: 600; }
+.mb-lines { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; color: #3a4a5c; line-height: 1.55; }
+.mb-lines b { font-weight: 800; color: var(--navy); }
+.mb-none { font-size: 11.5px; color: var(--muted-2); line-height: 1.5; }
+.p-sec-title { font-size: 13px; font-weight: 800; color: var(--navy); margin: 4px 0 8px; }
 
 /* 반 · 학생 관리 */
 .manage-grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -551,6 +574,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   .set-grid, .set-grid.three { grid-template-columns: 1fr; }
   .mtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ptiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mb-row { grid-template-columns: 1fr; }
   .p-card { padding: 22px 18px; }
   .kpi-num { font-size: 26px; }
   .rep-meta { margin-left: 0; }

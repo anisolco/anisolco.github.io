@@ -17,7 +17,7 @@
     inputDate: U.todayStr(), inputClassId: null,
     grammarMonth: U.todayMonth(), grammarClassId: null,
     retestTab: 'retest',
-    reportTab: 'daily', reportDate: U.todayStr(), reportClassId: '', reportUnsentOnly: false,
+    reportTab: 'monthly', reportDate: U.todayStr(), reportClassId: '', reportUnsentOnly: false,
     monthReport: U.todayMonth(), monthClassId: '', monthStudentId: '',
     manageClassId: null, manageForm: null
   };
@@ -293,7 +293,7 @@
       CC.ui.dashDate = today; CC.ui.inputDate = today; CC.ui.reportDate = today;
       CC.ui.grammarMonth = U.todayMonth(); CC.ui.monthReport = U.todayMonth();
       CC.ui.reportClassId = ''; CC.ui.monthClassId = ''; CC.ui.monthStudentId = '';
-      CC.ui.manageForm = null; CC.ui.reportUnsentOnly = false; CC.ui.retestTab = 'retest'; CC.ui.reportTab = 'daily';
+      CC.ui.manageForm = null; CC.ui.reportUnsentOnly = false; CC.ui.retestTab = 'retest'; CC.ui.reportTab = 'monthly';
     }
     if (!has(CC.ui.inputClassId)) {
       const t = st.classes.find(function (c) { return (c.days || []).indexOf(U.dow(CC.ui.inputDate)) >= 0; });
@@ -328,8 +328,8 @@
     const st = D.state; if (!st) return 0;
     if (id === 'retest') return D.openRetests().length + D.pendingMakeups().length;
     if (id === 'report') {
-      const today = U.todayStr();
-      return D.reportTargets(today).filter(function (t) { return !D.isSent(D.repKey(t.cls.id, t.student.id, today)); }).length;
+      const month = U.todayMonth();
+      return D.monthlyTargets(month).filter(function (t) { return !D.isSent(D.mRepKey(t.cls.id, t.student.id, month)); }).length;
     }
     return 0;
   }
@@ -432,7 +432,8 @@
       .sort(function (a, b) { return String(a.time || '').localeCompare(String(b.time || '')); });
     const openRt = D.openRetests();
     const pendMk = D.pendingMakeups();
-    const unsentT = D.reportTargets(date).filter(function (t) { return !D.isSent(D.repKey(t.cls.id, t.student.id, date)); });
+    const thisMonth = U.todayMonth();
+    const unsentM = D.monthlyTargets(thisMonth).filter(function (t) { return !D.isSent(D.mRepKey(t.cls.id, t.student.id, thisMonth)); });
     const risks = D.riskStudents(today);
     const totalTodayStudents = todays.reduce(function (n, c) { return n + D.classStudents(c.id).length; }, 0);
     const sampleExists = st.classes.some(function (c) { return c.isSample; }) || st.students.some(function (s) { return s.isSample; });
@@ -447,7 +448,7 @@
       + kpi('오늘 수업', todays.length, '개 반', totalTodayStudents + '명 · ' + U.daysLabel([dow]) + '요일', 'sage')
       + kpi('재시 대상', openRt.length, '명', openRt.length ? '단어·리딩 재시 진행 중' : '모두 통과했어요', 'amber')
       + kpi('보강 대기', pendMk.length, '명', pendMk.length ? '일정 잡고 완료 처리' : '대기 중인 보강이 없어요', 'rose')
-      + kpi('리포트 미발송', unsentT.length, '명', unsentT.length ? U.fmtShort(date) + ' 일일 리포트' : '리포트 모두 발송', 'blue')
+      + kpi('월간 리포트 미발송', unsentM.length, '명', unsentM.length ? U.monthLabel(thisMonth) + ' 월간 리포트' : '이번 달 리포트 모두 발송', 'blue')
       + '</div>';
 
     h += '<div class="date-strip"><button type="button" class="icon-btn" data-act="dash-prev" title="이전 날">‹</button><button type="button" class="btn btn-ghost btn-sm" data-act="dash-today">오늘로</button><button type="button" class="icon-btn" data-act="dash-next" title="다음 날">›</button></div>';
@@ -523,16 +524,16 @@
     }
     h += '<div class="list-note">기준: 최근 60일 결석 · 숙제 미제출 · 재시 미통과 합 3회 이상</div></section>';
 
-    // 리포트 미발송
-    h += '<section class="card list-card"><div class="card-head"><h3>리포트 미발송</h3><span class="count-badge blue">' + unsentT.length + '명</span></div>';
-    if (!unsentT.length) h += '<div class="empty-line">' + U.fmtDateKo(date) + ' 리포트를 모두 발송했어요. 👍</div>';
+    // 월간 리포트 미발송 (이번 달)
+    h += '<section class="card list-card"><div class="card-head"><h3>월간 리포트 미발송</h3><span class="count-badge blue">' + unsentM.length + '명</span></div>';
+    if (!unsentM.length) h += '<div class="empty-line">' + U.monthLabel(thisMonth) + ' 월간 리포트를 모두 발송했어요. 👍</div>';
     else {
       h += '<div class="name-chips">';
-      unsentT.slice(0, 12).forEach(function (t) { h += '<span class="name-chip">' + U.esc(t.student.name) + '<i>' + U.esc(t.cls.name) + '</i></span>'; });
-      if (unsentT.length > 12) h += '<span class="name-chip more">외 ' + (unsentT.length - 12) + '명</span>';
-      h += '</div><div class="list-foot"><button type="button" class="btn btn-ghost btn-sm" data-act="view-report-for" data-cid="">리포트 쓰러 가기 →</button></div>';
+      unsentM.slice(0, 12).forEach(function (t) { h += '<span class="name-chip">' + U.esc(t.student.name) + '<i>' + U.esc(t.cls.name) + '</i></span>'; });
+      if (unsentM.length > 12) h += '<span class="name-chip more">외 ' + (unsentM.length - 12) + '명</span>';
+      h += '</div><div class="list-foot"><button type="button" class="btn btn-ghost btn-sm" data-act="view-report-for" data-cid="">월간 리포트 쓰러 가기 →</button></div>';
     }
-    h += '</section>';
+    h += '<div class="list-note">한 달에 한 번, 이번 달 점수와 기록을 모아 보내는 월간 리포트 기준이에요. 발송 완료로 표시하면 여기서 빠져요.</div></section>';
     h += '</div>';
     return h;
   }
@@ -554,7 +555,7 @@
     const has = U.isScore(value);
     const ok = has && Number(value) >= pass;
     const verdict = has ? (ok ? 'pass' : 'fail') : '';
-    return '<div class="score-cell"><input class="score-inp' + (has ? '' : ' blank') + '" type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-field="record.' + kind + '" data-sid="' + sid + '" value="' + (has ? U.esc(value) : '') + '" placeholder="100"><span class="score-tag ' + verdict + '" data-tag="' + kind + '">' + (verdict === 'pass' ? '통과' : verdict === 'fail' ? '재시' : '') + '</span></div>';
+    return '<div class="score-cell"><input class="score-inp' + (has ? '' : ' blank') + '" type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-field="record.' + kind + '" data-sid="' + sid + '" value="' + (has ? U.esc(value) : '') + '" placeholder="100" title="클릭하면 비워져요 · 비운 채로 두면 100점"><span class="score-tag ' + verdict + '" data-tag="' + kind + '">' + (verdict === 'pass' ? '통과' : verdict === 'fail' ? '재시' : '') + '</span></div>';
   }
 
   function inputSummaryHtml(cid, date) {
@@ -592,7 +593,7 @@
     let cid = CC.ui.inputClassId;
     const cls = D.getClass(cid);
 
-    let h = '<div class="page-head"><div><h1>수업 입력</h1><p class="subline">오늘의 진도·숙제 안내와 학생별 출결·과제·단어/리딩 점수를 한 번에 남겨요. <b>점수 칸을 비워 두면 100점</b>으로 저장돼요.</p></div></div>';
+    let h = '<div class="page-head"><div><h1>수업 입력</h1><p class="subline">오늘의 진도·숙제 안내와 학생별 출결·과제·단어/리딩 점수를 한 번에 남겨요. <b>점수 칸을 클릭하면 비워져</b> 바로 새 점수를 입력할 수 있고, <b>비운 채로 두면 100점</b>으로 저장돼요.</p></div></div>';
 
     h += '<div class="toolbar"><div class="date-nav">'
       + '<button type="button" class="icon-btn" data-act="inp-prev" title="이전 날">‹</button>'
@@ -630,7 +631,7 @@
       + '<label class="switch"><input type="checkbox" data-change="lesson.wordOn" data-cid="' + cid + '" data-date="' + date + '" ' + (wordOn ? 'checked' : '') + '><span>단어 테스트</span></label>'
       + '<label class="switch"><input type="checkbox" data-change="lesson.readingOn" data-cid="' + cid + '" data-date="' + date + '" ' + (readingOn ? 'checked' : '') + '><span>리딩 테스트</span></label>'
       + '<span class="hint">통과 기준 <b>' + pass + '점</b> · <button type="button" class="linklike" data-act="goto" data-view="manage">반 관리에서 변경</button></span>'
-      + '<span class="hint tip">💡 점수 칸은 <b>비워 두면 100점</b> · 입력 후 <kbd>Enter</kbd>로 다음 학생에게!</span>'
+      + '<span class="hint tip">💡 100점 칸을 클릭하면 비워져요 · 비운 채로 두면 100점 · 입력 후 <kbd>Enter</kbd>로 다음 학생에게!</span>'
       + '</div></section>';
 
     if (!stu.length) {
@@ -949,9 +950,9 @@
   }
 
   function viewReport() {
-    const tab = CC.ui.reportTab;
-    let h = '<div class="page-head"><div><h1>학부모 리포트</h1><p class="subline">오늘의 수업 소식과 한 달 성장 기록을 따뜻한 카톡 문구로 만들어 드려요. 학부모님은 링크만 누르면 가입 없이 우리 아이 리포트만 볼 수 있어요.</p></div></div>';
-    h += '<div class="tabs big"><button type="button" class="tab ' + (tab === 'daily' ? 'active' : '') + '" data-act="rep-tab" data-tab="daily">일일 리포트</button><button type="button" class="tab ' + (tab === 'monthly' ? 'active' : '') + '" data-act="rep-tab" data-tab="monthly">월간 리포트</button></div>';
+    const tab = CC.ui.reportTab === 'daily' ? 'daily' : 'monthly';
+    let h = '<div class="page-head"><div><h1>학부모 리포트</h1><p class="subline">한 달에 한 번, 그 달의 점수와 기록을 모아 보내는 <b>월간 리포트</b>가 기본이에요. 단어·리딩 점수, 문법 1~4회차, 출결·과제, 재시·보강 이력, 수업 진도가 한 번에 담겨요. 수업 당일 소식은 일일 리포트에서 보낼 수 있어요.</p></div></div>';
+    h += '<div class="tabs big"><button type="button" class="tab ' + (tab === 'monthly' ? 'active' : '') + '" data-act="rep-tab" data-tab="monthly">월간 리포트 <span class="tab-note">기본 · 한 달에 한 번</span></button><button type="button" class="tab ' + (tab === 'daily' ? 'active' : '') + '" data-act="rep-tab" data-tab="daily">일일 리포트 <span class="tab-note">필요할 때만</span></button></div>';
     h += tab === 'daily' ? reportDailyHtml() : reportMonthlyHtml();
     return h;
   }
@@ -1015,15 +1016,7 @@
   }
 
   function monthlyDetails(s) {
-    let extra = 0;
-    const bits = [];
-    s.passedRt.forEach(function (rt) { extra++; bits.push('<span class="pill sage">' + (rt.testKind === 'reading' ? '리딩' : '단어') + ' ' + rt.passedRound + '차 통과</span>'); });
-    if (s.openRt.length) bits.push('<span class="pill amber">재시 진행 ' + s.openRt.length + '건</span>');
-    if (s.mkDone.length) bits.push('<span class="pill blue">보강 완료 ' + s.mkDone.length + '</span>');
-    if (s.mkPending.length) bits.push('<span class="pill rose">보강 예정 ' + s.mkPending.length + '</span>');
-    if (!bits.length) bits.push('<span class="pill neutral">이번 달 재시·보강 없음</span>');
-    let h = '<div class="mdetail"><span class="mdetail-label">재시 · 보강</span>' + bits.join('') + '<span class="mdetail-sep"></span><span class="mdetail-label">수업 진도</span><span class="pill neutral">' + s.lessons.length + '회 기록</span></div>';
-    return h;
+    return R.monthlyDetailHtml(R.monthlyDetail(s));
   }
 
   function reportMonthlyHtml() {
@@ -1434,13 +1427,13 @@
     // 사용 팁
     h += '<section class="card set-card tips"><div class="card-head"><h3>사용 팁</h3><span class="pill neutral">Class Care v' + U.esc(CFG.appVersion) + '</span></div>'
       + '<ul class="tips-list">'
-      + '<li><b>수업 입력</b>에서 점수 칸을 <b>비워 두면 100점</b>으로 자동 저장돼요. 감점·미통과 학생만 점수를 넣으세요.</li>'
+      + '<li><b>수업 입력</b>에서 100점으로 들어 있는 점수 칸을 <b>클릭하면 빈칸</b>이 돼서 바로 새 점수를 넣을 수 있어요. 빈칸으로 넘어가면 다시 <b>100점</b>으로 저장돼요. 감점·미통과 학생만 점수를 넣으세요.</li>'
       + '<li>점수 입력 후 <kbd>Enter</kbd>를 누르면 <b>다음 학생</b>의 같은 점수 칸으로 넘어가요.</li>'
       + '<li><b>단어 테스트</b>와 <b>리딩 테스트</b>를 각각 켜고 끌 수 있어요. 끈 테스트는 기록·리포트에서 빠져요.</li>'
       + '<li>기준 점수 미만이면 <b>재시 대상</b>에 자동 등록되고, 통과할 때까지 ‘1차 70점 → 2차 85점 → 2차 통과’처럼 이력이 남아요.</li>'
       + '<li><b>결석</b>으로 표시하면 <b>보강 대기</b>에 자동 등록돼요.</li>'
       + '<li><b>문법 시험</b>은 월 1~4회차까지 기록하면 <b>월간 리포트</b>에 자동으로 들어가요.</li>'
-      + '<li><b>학부모 리포트</b>의 [카톡용 문구+링크 복사]를 누르면 문구와 함께 <b>학부모 전용 링크</b>가 복사돼요. 링크를 받은 학부모님은 가입 없이 그 학생 리포트만 볼 수 있어요.</li>'
+      + '<li><b>학부모 리포트</b>는 한 달에 한 번 보내는 <b>월간 리포트</b>가 기본이에요. [카톡용 문구+링크 복사]를 누르면 그 달의 단어·리딩 점수 목록, 문법 1~4회차, 출결·과제, 재시·보강 이력, 수업 진도가 문구와 함께 복사되고, 링크를 받은 학부모님은 가입 없이 그 학생 리포트만 볼 수 있어요.</li>'
       + '</ul></section>';
 
     return h;
@@ -1469,7 +1462,7 @@
       case 'dash-next': ui.dashDate = U.addDays(ui.dashDate, 1); render(); return;
       case 'dash-today': ui.dashDate = U.todayStr(); render(); return;
       case 'view-input-for': if (el.dataset.cid) ui.inputClassId = el.dataset.cid; ui.inputDate = ui.dashDate; setView('input'); return;
-      case 'view-report-for': ui.reportTab = 'daily'; ui.reportDate = ui.dashDate; ui.reportClassId = el.dataset.cid || ''; setView('report'); return;
+      case 'view-report-for': ui.reportTab = 'monthly'; ui.monthReport = U.monthOf(ui.dashDate) || U.todayMonth(); ui.monthClassId = el.dataset.cid || ''; ui.monthStudentId = ''; setView('report'); return;
 
       // --- 수업 입력
       case 'inp-prev': ui.inputDate = U.addDays(ui.inputDate, -1); ensureUiDefaults(false); render(); return;
@@ -1550,7 +1543,7 @@
       }
 
       // --- 리포트
-      case 'rep-tab': ui.reportTab = el.dataset.tab || 'daily'; render(); return;
+      case 'rep-tab': ui.reportTab = el.dataset.tab || 'monthly'; render(); return;
       case 'rep-prev': ui.reportDate = U.addDays(ui.reportDate, -1); render(); return;
       case 'rep-next': ui.reportDate = U.addDays(ui.reportDate, 1); render(); return;
       case 'rep-today': ui.reportDate = U.todayStr(); render(); return;
@@ -1861,6 +1854,23 @@
     }
   }
 
+  // 점수 칸(단어·리딩)을 클릭/포커스하면: 자동 기본값 100은 즉시 빈칸으로 비우고,
+  // 그 밖의 점수(예: 75)는 실수로 지우지 않도록 전체 선택만 해 둔다.
+  function onFocusIn(e) {
+    const t = e.target; if (!t || !t.dataset) return;
+    if (t.dataset.field !== 'record.word' && t.dataset.field !== 'record.reading') return;
+    if (t.value.trim() === '100') {
+      t.value = '';
+      t.classList.add('blank');
+      t.classList.remove('invalid');
+      const cell = t.closest('.score-cell');
+      const tag = cell && cell.querySelector('.score-tag');
+      if (tag) { tag.textContent = ''; tag.className = 'score-tag'; }
+    } else if (t.value !== '') {
+      setTimeout(function () { if (document.activeElement === t) { try { t.select(); } catch (_) {} } }, 0);
+    }
+  }
+
   function onFocusOut(e) {
     const t = e.target; if (!t || !t.dataset) return;
 
@@ -2050,7 +2060,13 @@
     let h = '<div class="p-wrap">';
     h += '<header class="p-top"><div class="p-brand"><div class="brand-mark lg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 6.5"/></svg></div><div><div class="p-brand-name">수업관리</div><div class="p-brand-sub">' + U.esc(p.ac || '학부모 리포트') + '</div></div></div><button type="button" class="btn btn-outline btn-sm" id="btnPrint">🖨 인쇄 · PDF 저장</button></header>';
     h += '<main class="p-card"><div class="p-hero"><span class="p-pill">' + (isM ? '월간 성적 리포트' : '오늘의 수업 안내') + '</span><h1>' + U.esc(p.n) + ' 학부모님께</h1><div class="p-meta">' + U.esc(p.cn || '') + (isM ? ' · ' + U.monthLabel(p.m) : ' · ' + U.fmtDateKo(p.d, true)) + '</div></div>';
-    if (isM) h += parentTiles(p.s);
+    if (isM) {
+      h += parentTiles(p.s);
+      if (p.d) {
+        h += '<div class="p-sec-title">📊 한 달 기록 자세히</div>';
+        h += R.monthlyDetailHtml(p.d);
+      }
+    }
     h += '<div class="p-text">' + U.esc(p.text) + '</div>';
     h += '<div class="p-foot">' + (p.ac ? U.esc(p.ac) : '수업관리') + (p.tn ? ' · ' + U.esc(p.tn) + ' 선생님' : '') + '<br>이 리포트는 담임 선생님이 보낸 <b>' + U.esc(p.n) + '</b> 학생 개인 안내입니다. 다른 학생의 정보는 포함되지 않아요.</div>';
     h += '</main></div>';
@@ -2110,6 +2126,7 @@
     m.addEventListener('input', onInput);
     m.addEventListener('change', onChange);
     m.addEventListener('keydown', onKeydown);
+    m.addEventListener('focusin', onFocusIn);
     m.addEventListener('focusout', onFocusOut);
     const sb = $('#sidebar');
     if (sb) sb.addEventListener('click', onClick);

@@ -118,6 +118,11 @@
     return lines.join('\n').replace(/\n{3,}/g, '\n\n');
   };
 
+  function scoreListLine(items) {
+    if (!items || !items.length) return '';
+    return items.map(function (x) { return U.fmtShort(x.date) + ' ' + x.score + '점'; }).join(' → ');
+  }
+
   R.generateMonthly = function (st, cls, student, month, stats) {
     stats = stats || S.monthStats(cls, student, month);
     const set = st.settings || {};
@@ -140,22 +145,33 @@
     } else {
       lines.push('· 숙제 : 이번 달 기록된 과제가 없어요.');
     }
+
+    lines.push('');
+    lines.push('📝 단어 테스트');
     if (stats.word.count) {
-      lines.push('· 단어 테스트 : 평균 ' + stats.word.avg + '점 (응시 ' + stats.word.count + '회 · 최고 ' + stats.word.max + '점 · 최저 ' + stats.word.min + '점)');
+      lines.push('· 평균 ' + stats.word.avg + '점 (응시 ' + stats.word.count + '회 · 최고 ' + stats.word.max + '점 · 최저 ' + stats.word.min + '점 · 통과 기준 ' + stats.pass + '점)');
+      lines.push('· ' + scoreListLine(stats.word.list));
     } else {
-      lines.push('· 단어 테스트 : 이번 달 응시 기록이 없어요.');
+      lines.push('· 이번 달 응시 기록이 없어요.');
     }
+
+    lines.push('');
+    lines.push('📖 리딩 테스트');
     if (stats.reading.count) {
-      lines.push('· 리딩 테스트 : 평균 ' + stats.reading.avg + '점 (응시 ' + stats.reading.count + '회 · 최고 ' + stats.reading.max + '점 · 최저 ' + stats.reading.min + '점)');
+      lines.push('· 평균 ' + stats.reading.avg + '점 (응시 ' + stats.reading.count + '회 · 최고 ' + stats.reading.max + '점 · 최저 ' + stats.reading.min + '점 · 통과 기준 ' + stats.pass + '점)');
+      lines.push('· ' + scoreListLine(stats.reading.list));
     } else {
-      lines.push('· 리딩 테스트 : 이번 달 응시 기록이 없어요.');
+      lines.push('· 이번 달 응시 기록이 없어요.');
     }
+
+    lines.push('');
+    lines.push('✏️ 문법 시험');
     const gParts = [];
     stats.grammar.forEach(function (v, i) { if (U.isScore(v)) gParts.push((i + 1) + '회차 ' + v + '점'); });
     if (gParts.length) {
-      lines.push('· 문법 시험 : ' + gParts.join(' · ') + (stats.gAvg !== null ? ' (' + gParts.length + '회 평균 ' + stats.gAvg + '점)' : ''));
+      lines.push('· ' + gParts.join(' · ') + (stats.gAvg !== null ? ' (' + gParts.length + '회 평균 ' + stats.gAvg + '점)' : ''));
     } else {
-      lines.push('· 문법 시험 : 이번 달 실시한 문법 시험이 없어요.');
+      lines.push('· 이번 달 실시한 문법 시험이 없어요.');
     }
 
     lines.push('');
@@ -195,6 +211,106 @@
     return lines.join('\n').replace(/\n{3,}/g, '\n\n');
   };
 
+  // 월간 리포트 상세(단어·리딩 날짜별 점수 목록, 문법 1~4회차, 출결·과제, 재시·보강 이력, 월 진도)
+  // → 학부모 전용 링크(payload.d)와 리포트 화면이 같은 구조를 함께 쓴다.
+  R.monthlyDetail = function (stats) {
+    const pass = stats.pass;
+    return {
+      pass: pass,
+      at: { p: stats.att.present, l: stats.att.late, a: stats.att.absent, r: stats.attRate },
+      hw: { d: stats.hw.done, p: stats.hw.partial, m: stats.hw.missing, r: stats.hwRate },
+      word: {
+        c: stats.word.count, avg: stats.word.avg, max: stats.word.max, min: stats.word.min,
+        items: (stats.word.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass }; })
+      },
+      reading: {
+        c: stats.reading.count, avg: stats.reading.avg, max: stats.reading.max, min: stats.reading.min,
+        items: (stats.reading.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass }; })
+      },
+      grammar: stats.grammar.map(function (v) { return U.isScore(v) ? Number(v) : null; }),
+      gAvg: stats.gAvg,
+      passedRt: stats.passedRt.map(function (rt) {
+        return { k: rt.testKind === 'reading' ? '리딩' : '단어', d: rt.examDate, t: seqText(rt.attempts), r: rt.passedRound };
+      }),
+      openRt: stats.openRt.map(function (rt) {
+        return { k: rt.testKind === 'reading' ? '리딩' : '단어', d: rt.examDate, t: seqText(rt.attempts) || '재시 전' };
+      }),
+      mkDone: stats.mkDone.map(function (m) {
+        return { d: (m.doneDate || m.absentDate), a: m.absentDate, s: m.scheduledAt || '', m: m.method || '' };
+      }),
+      mkPending: stats.mkPending.map(function (m) { return { a: m.absentDate, s: m.scheduledAt || '', m: m.method || '' }; }),
+      lessons: stats.lessons.map(function (l) { return { d: l.date, t: l.topic }; })
+    };
+  };
+
+  // 월간 상세를 화면용 HTML로 (교사 리포트 카드 · 학부모 전용 링크 공용)
+  R.monthlyDetailHtml = function (d) {
+    if (!d) return '';
+    function mdOnly(date) { return U.fmtShort(date).split(' ')[0]; }
+    function scoreBlock(title, obj) {
+      let h = '<div class="mb-block"><div class="mb-head"><b>' + title + '</b>';
+      if (obj && obj.c) h += '<span class="mb-sum">평균 ' + obj.avg + '점 · 응시 ' + obj.c + '회 · 최고 ' + obj.max + ' · 최저 ' + obj.min + '</span>';
+      h += '</div>';
+      if (!obj || !obj.c) return h + '<div class="mb-none">이번 달 응시 기록이 없어요.</div></div>';
+      h += '<div class="mb-chips">';
+      obj.items.forEach(function (x) {
+        h += '<span class="mb-chip ' + (x.ok ? 'pass' : 'fail') + '" title="' + U.esc(U.fmtDateKo(x.d, true)) + '"><i>' + mdOnly(x.d) + '</i> ' + x.s + '</span>';
+      });
+      h += '</div></div>';
+      return h;
+    }
+    let h = '<div class="mbreak">';
+    h += scoreBlock('단어 테스트', d.word);
+    h += scoreBlock('리딩 테스트', d.reading);
+
+    h += '<div class="mb-row">';
+    // 문법 1~4회차
+    h += '<div class="mb-block"><div class="mb-head"><b>문법 시험</b>' + (d.gAvg !== null && d.gAvg !== undefined ? '<span class="mb-sum">평균 ' + d.gAvg + '점</span>' : '') + '</div><div class="mb-chips">';
+    (d.grammar || []).forEach(function (v, i) {
+      h += (v === null || v === undefined)
+        ? '<span class="mb-chip none"><i>' + (i + 1) + '회</i> —</span>'
+        : '<span class="mb-chip round"><i>' + (i + 1) + '회</i> ' + v + '점</span>';
+    });
+    h += '</div></div>';
+    // 출결·과제
+    h += '<div class="mb-block"><div class="mb-head"><b>출결 · 과제</b></div><div class="mb-lines">'
+      + '<span>출석 ' + d.at.p + ' · 지각 ' + d.at.l + ' · 결석 ' + d.at.a + (d.at.r !== null && d.at.r !== undefined ? ' <b>(출석률 ' + d.at.r + '%)</b>' : '') + '</span>'
+      + '<span>과제 완료 ' + d.hw.d + ' · 미완 ' + d.hw.p + ' · 미제출 ' + d.hw.m + (d.hw.r !== null && d.hw.r !== undefined ? ' <b>(수행률 ' + d.hw.r + '%)</b>' : '') + '</span>'
+      + '</div></div>';
+    h += '</div>';
+
+    h += '<div class="mb-row">';
+    // 재시·보강
+    h += '<div class="mb-block"><div class="mb-head"><b>재시 · 보강</b></div><div class="mb-lines">';
+    let extra = 0;
+    (d.passedRt || []).forEach(function (rt) {
+      extra++;
+      h += '<span>· ' + rt.k + ' 재시 ' + U.fmtShort(rt.d) + ' — ' + U.esc(rt.t) + ', ' + rt.r + '차 통과 👏</span>';
+    });
+    (d.openRt || []).forEach(function (rt) {
+      extra++;
+      h += '<span>· ' + rt.k + ' 재시 ' + U.fmtShort(rt.d) + ' — ' + U.esc(rt.t) + ' (진행 중)</span>';
+    });
+    (d.mkDone || []).forEach(function (m) {
+      extra++;
+      h += '<span>· 보강 ' + U.fmtShort(m.d) + ' — ' + (m.s ? U.esc(U.fmtLocalDateTimeKo(m.s)) : U.fmtShort(m.a)) + (m.m ? ' ' + U.esc(m.m) : '') + ' 완료</span>';
+    });
+    (d.mkPending || []).forEach(function (m) {
+      extra++;
+      h += '<span>· 보강 예정 ' + U.fmtShort(m.a) + ' 결석' + (m.s ? ' → ' + U.esc(U.fmtLocalDateTimeKo(m.s)) : ' (일정 미정)') + '</span>';
+    });
+    if (!extra) h += '<span class="mb-none">이번 달 재시·보강 기록이 없어요.</span>';
+    h += '</div></div>';
+    // 월 진도
+    h += '<div class="mb-block"><div class="mb-head"><b>이번 달 수업 진도</b><span class="mb-sum">' + (d.lessons ? d.lessons.length : 0) + '회</span></div><div class="mb-lines">';
+    if (d.lessons && d.lessons.length) d.lessons.forEach(function (l) { h += '<span>· ' + U.fmtShort(l.d) + ' ' + U.esc(l.t) + '</span>'; });
+    else h += '<span class="mb-none">이번 달 기록된 진도가 없어요.</span>';
+    h += '</div></div>';
+    h += '</div>';
+    h += '</div>';
+    return h;
+  };
+
   // 학부모 전용 링크에 담을(그 학생·그 리포트 내용만) 데이터
   R.dailyPayload = function (st, cls, student, date, text) {
     const set = st.settings || {};
@@ -217,7 +333,8 @@
         g: stats.grammar.map(function (v) { return U.isScore(v) ? Number(v) : null; }),
         ga: stats.gAvg,
         pr: stats.passedRt.length, or: stats.openRt.length, md: stats.mkDone.length, mp: stats.mkPending.length
-      }
+      },
+      d: R.monthlyDetail(stats)
     };
   };
 
