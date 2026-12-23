@@ -281,6 +281,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .field.inline { flex-direction: row; align-items: center; gap: 8px; }
 .field.grow { flex: 1; min-width: 220px; }
 .lesson-grid { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 12px; }
+.lesson-progress-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
 
 /* 숙제 기본 양식 (간편 진도 입력 + 여러 줄 숙제) */
 .hw-block { margin-top: 13px; padding-top: 13px; border-top: 1px dashed var(--line); }
@@ -563,6 +564,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 /* ============ 반응형 ============ */
 @media (max-width: 1120px) {
   .lesson-grid { grid-template-columns: 1fr 1fr; }
+  .lesson-progress-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .hw-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hw-quick-actions { grid-column: 1 / -1; }
   .mtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -590,6 +592,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 }
 @media (max-width: 620px) {
   .lesson-grid { grid-template-columns: 1fr; }
+  .lesson-progress-grid { grid-template-columns: 1fr; }
   .hw-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hw-quick-actions { grid-column: 1 / -1; }
   .hw-quick-actions .btn { flex: 1; }

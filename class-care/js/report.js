@@ -38,7 +38,17 @@
     lines.push('오늘(' + U.fmtDateKo(date) + ') ' + name + ' 학생의 수업 소식 전해드려요.');
     lines.push('');
     lines.push('📖 오늘 진도');
-    lines.push(les && (les.topic || '').trim() ? '· ' + les.topic.trim() : '· 오늘 수업은 복습·문제 풀이로 진행했어요.');
+    const topicText = les ? String(les.topic || '').trim() : '';
+    const progParts = [];
+    if (les) {
+      [['리딩', les.progressReading], ['문법', les.progressGrammar], ['영작', les.progressWriting]].forEach(function (p) {
+        const v = String(p[1] || '').trim();
+        if (v) progParts.push('· ' + p[0] + ': ' + v);
+      });
+    }
+    if (topicText) lines.push('· ' + topicText);
+    else if (!progParts.length) lines.push('· 오늘 수업은 복습·문제 풀이로 진행했어요.');
+    progParts.forEach(function (l) { lines.push(l); });
     lines.push('');
     lines.push('📝 다음 숙제 안내');
     // 여러 줄 숙제 양식은 줄바꿈을 그대로 살려 블록으로 넣는다 (앞에 '· '를 붙이지 않음)

@@ -730,6 +730,11 @@
       + '<label class="field"><span>오늘 진도</span><input type="text" data-field="lesson.topic" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.topic || '') + '" placeholder="예: Unit 7. 관계대명사 who/which 정리"></label>'
       + '<label class="field"><span>단어 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.wordName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.wordName || '') + '" placeholder="' + U.esc(hwWordDay ? '예: Day ' + hwWordDay + ' 단어테스트' : '예: Day 12 단어테스트') + '"></label>'
       + '<label class="field"><span>리딩 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.readingName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.readingName || '') + '" placeholder="' + U.esc(hwReadingS ? '예: 리딩 S' + hwReadingS : '예: Chapter 5 리딩') + '"></label>'
+      + '</div>'
+      + '<div class="lesson-grid lesson-progress-grid">'
+      + '<label class="field"><span>리딩</span><input type="text" data-field="lesson.progressReading" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressReading || '') + '" placeholder="예: S1 본문 해석" autocomplete="off"></label>'
+      + '<label class="field"><span>문법</span><input type="text" data-field="lesson.progressGrammar" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressGrammar || '') + '" placeholder="예: Unit 7. 관계대명사 who/which" autocomplete="off"></label>'
+      + '<label class="field"><span>영작</span><input type="text" data-field="lesson.progressWriting" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressWriting || '') + '" placeholder="예: 관계대명사 문장 5개" autocomplete="off"></label>'
       + '</div>';
     h += '<div class="hw-block">'
       + '<div class="hw-block-head"><span class="hw-block-title">다음 숙제 안내 <em>(공통)</em></span><span class="hw-block-note">진도만 넣고 <b>기본 양식 적용</b>을 누르면 숙제 양식이 자동으로 만들어져요</span></div>'
@@ -822,7 +827,8 @@
     let msg = '';
     if (blanks) msg += '출석·지각 학생의 빈 점수 칸 <b>' + blanks + '개</b>는 <b>100점</b>으로 채워 저장할게요.<br>';
     if (emptyRec) msg += '출결이 비어 있는 학생이 <b>' + emptyRec + '명</b> 있어요(기록 없음으로 남아요).<br>';
-    if (!(l.topic || '').trim() && !(l.homework || '').trim()) msg += '오늘 진도와 숙제 안내가 비어 있어요.<br>';
+    const progAny = ['progressReading', 'progressGrammar', 'progressWriting'].some(function (k) { return String(l[k] || '').trim(); });
+    if (!(l.topic || '').trim() && !progAny && !(l.homework || '').trim()) msg += '오늘 진도와 숙제 안내가 비어 있어요.<br>';
     msg += '오늘 수업을 마감할까요?';
     const ok = await uiConfirm({ title: '오늘 수업 마감', html: msg, okText: '마감하기' });
     if (!ok) return;
