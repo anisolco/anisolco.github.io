@@ -379,6 +379,7 @@
 
   function afterRender() {
     $$('textarea.rep-text').forEach(autoGrow);
+    $$('textarea.hw-textarea').forEach(autoGrowHw);
     if (CC.ui._focusId) {
       const el = document.getElementById(CC.ui._focusId);
       CC.ui._focusId = null;
@@ -390,6 +391,12 @@
     if (!ta || !ta.style) return;
     ta.style.height = 'auto';
     ta.style.height = Math.min(Math.max(ta.scrollHeight + 4, 160), 900) + 'px';
+  }
+
+  function autoGrowHw(ta) {
+    if (!ta || !ta.style) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(Math.max(ta.scrollHeight + 4, 172), 660) + 'px';
   }
 
   // ---------- 공통 HTML 조각 ----------
@@ -587,6 +594,99 @@
     return bits.join('');
   }
 
+  // ---------- 숙제 기본 양식 ----------
+  // 테스트 요일 기본값: 수업 날짜 기준 다음 수업일(반 요일 기준). 반 요일이 없으면 금·토·일→월요일, 그 외 다음 날
+  function defaultHwTestDay(date, cls) {
+    const dow = U.dow(date);
+    const days = (cls && cls.days) || [];
+    if (days.length) {
+      for (let k = 1; k <= 7; k++) {
+        const d = (dow + k) % 7;
+        if (days.indexOf(d) >= 0) return U.WEEK_FULL[d];
+      }
+    }
+    if (dow === 5 || dow === 6 || dow === 0) return '월요일';
+    return U.WEEK_FULL[(dow + 1) % 7];
+  }
+
+  function normHwProg(v, prefixRe) {
+    let s = String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+    if (prefixRe) s = s.replace(prefixRe, '');
+    return s.trim();
+  }
+
+  function readHwQuick() {
+    function val(field) { const el = document.querySelector('[data-field="' + field + '"]'); return el ? String(el.value || '') : ''; }
+    const cid = CC.ui.inputClassId, date = CC.ui.inputDate;
+    return {
+      wordDay: normHwProg(val('lesson.hwWordDay'), /^day\s*/i),
+      readingS: normHwProg(val('lesson.hwReadingS'), /^s\s*(?=\d)/i),
+      grammarPages: normHwProg(val('lesson.hwGrammarPages'), /^p\.?\s*/i),
+      testDay: val('lesson.hwTestDay').trim() || defaultHwTestDay(date, D.getClass(cid))
+    };
+  }
+
+  // 사용자가 보낸 기본 양식 그대로 — 수업 날짜(M/D 요일)·진도 값·테스트 요일만 바뀐다
+  function buildHwTemplate(date, p) {
+    const d = U.parseDate(date);
+    const md = (d.getMonth() + 1) + '/' + d.getDate();
+    const lines = [
+      '<' + md + ' ' + U.WEEK_FULL[d.getDay()] + ' 숙제>',
+      '1. 워드마스터 단어 day' + p.wordDay + '외우기',
+      ' 1) 영어 듣고 영, 뜻 2번씩 적기',
+      '',
+      '2. 리딩S' + p.readingS,
+      '1) 어려운 문장 2개 이상 골라서 영,뜻 쓰기',
+      '2) 단어 모르는 것 5개 이상 골라서 영뜻 2번씩 쓰고 외우기',
+      '3) 본문 소리내어 읽기 2번 연습하기',
+      '',
+      '3. 문법',
+      '1) 본책 p.' + p.grammarPages + ' 풀기',
+      '[' + p.testDay + ' 테스트]',
+      '1. 단어 DAY' + p.wordDay + ' 영어 듣고 영,뜻 적기',
+      '2. 리딩 S' + p.readingS + ' 해석 5문장, 단어 뜻 쓰기'
+    ];
+    return lines.join('\n');
+  }
+
+  async function applyHwTemplate() {
+    const cid = CC.ui.inputClassId, date = CC.ui.inputDate;
+    if (!cid) return;
+    const l = D.ensureLesson(cid, date);
+    const p = readHwQuick();
+    if (!p.wordDay && !p.readingS && !p.grammarPages) {
+      toast('단어 Day·리딩 S·문법 p. 값을 하나 이상 먼저 넣어 주세요.', 'warn');
+      return;
+    }
+    const text = buildHwTemplate(date, p);
+    const cur = String(l.homework || '').trim();
+    if (cur && cur !== text) {
+      const ok = await uiConfirm({ title: '기본 양식 적용', html: '이미 적혀 있는 숙제 안내를 <b>새 기본 양식</b>으로 바꿀까요?', okText: '새 양식으로 바꾸기' });
+      if (!ok) return;
+    }
+    l.homework = text;
+    l.hwWordDay = p.wordDay; l.hwReadingS = p.readingS; l.hwGrammarPages = p.grammarPages; l.hwTestDay = p.testDay;
+    l.updatedAt = new Date().toISOString();
+    touch(); render();
+    const blanks = [];
+    if (!p.wordDay) blanks.push('단어 Day');
+    if (!p.readingS) blanks.push('리딩 S');
+    if (!p.grammarPages) blanks.push('문법 p.');
+    toast('기본 숙제 양식을 넣었어요.' + (blanks.length ? ' · 비어 있는 ' + blanks.join('·') + '은(는) 아래 칸에서 직접 채워 주세요.' : ' 필요하면 아래에서 고치고, [숙제만 복사]로 카톡에 바로 붙여넣어요.'), 'ok');
+  }
+
+  async function copyHwText() {
+    const ta = document.querySelector('textarea.hw-textarea');
+    let text = ta ? String(ta.value || '').trim() : '';
+    if (!text) {
+      const p = readHwQuick();
+      if (!p.wordDay && !p.readingS && !p.grammarPages) { toast('복사할 숙제가 없어요. 진도 값을 넣고 [기본 양식 적용]을 먼저 눌러 주세요.', 'warn'); return; }
+      text = buildHwTemplate(CC.ui.inputDate, p);
+    }
+    const ok = await copyText(text);
+    toast(ok ? '숙제 안내를 복사했어요. 카톡 대화창에 붙여넣어 보내세요. 📋' : '복사하지 못했어요.', ok ? 'ok' : 'warn');
+  }
+
   function viewInput() {
     const st = D.state;
     const date = CC.ui.inputDate;
@@ -621,11 +721,29 @@
 
     h += '<section class="card lesson-card"><div class="card-head"><h3>오늘 수업 안내 <span class="chip-class">' + U.esc(cls.name) + '</span>' + (closed ? ' <span class="pill sage">✓ 마감 ' + U.fmtTimeHM(closed) + '</span>' : '') + '</h3><span class="autosave-note">✎ 입력하면 바로 자동 저장돼요</span></div>';
     if (!onDay) h += '<div class="hint-line">이 날은 ' + U.esc(cls.name) + ' 수업 요일(' + U.daysLabel(cls.days) + ')이 아니에요. 특강·보강 기록으로도 쓸 수 있어요.</div>';
+    const hwWordDay = String(les.hwWordDay || '');
+    const hwReadingS = String(les.hwReadingS || '');
+    const hwGrammarPages = String(les.hwGrammarPages || '');
+    const hwTestDay = les.hwTestDay || defaultHwTestDay(date, cls);
+    const HW_DAYS = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
     h += '<div class="lesson-grid">'
       + '<label class="field"><span>오늘 진도</span><input type="text" data-field="lesson.topic" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.topic || '') + '" placeholder="예: Unit 7. 관계대명사 who/which 정리"></label>'
-      + '<label class="field"><span>다음 숙제 안내 <em>(공통)</em></span><input type="text" data-field="lesson.homework" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.homework || '') + '" placeholder="예: 워크북 p.24~25 풀기, 단어 Day 12 30개 암기"></label>'
-      + '<label class="field"><span>단어 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.wordName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.wordName || '') + '" placeholder="예: Day 12 단어테스트"></label>'
-      + '<label class="field"><span>리딩 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.readingName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.readingName || '') + '" placeholder="예: Chapter 5 리딩"></label>'
+      + '<label class="field"><span>단어 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.wordName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.wordName || '') + '" placeholder="' + U.esc(hwWordDay ? '예: Day ' + hwWordDay + ' 단어테스트' : '예: Day 12 단어테스트') + '"></label>'
+      + '<label class="field"><span>리딩 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.readingName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.readingName || '') + '" placeholder="' + U.esc(hwReadingS ? '예: 리딩 S' + hwReadingS : '예: Chapter 5 리딩') + '"></label>'
+      + '</div>';
+    h += '<div class="hw-block">'
+      + '<div class="hw-block-head"><span class="hw-block-title">다음 숙제 안내 <em>(공통)</em></span><span class="hw-block-note">진도만 넣고 <b>기본 양식 적용</b>을 누르면 숙제 양식이 자동으로 만들어져요</span></div>'
+      + '<div class="hw-quick">'
+      + '<label class="field sm"><span>단어 Day</span><input type="text" data-field="lesson.hwWordDay" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwWordDay) + '" placeholder="예: 24" autocomplete="off"></label>'
+      + '<label class="field sm"><span>리딩 S</span><input type="text" data-field="lesson.hwReadingS" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwReadingS) + '" placeholder="예: 35" autocomplete="off"></label>'
+      + '<label class="field sm"><span>문법 본책 p.</span><input type="text" data-field="lesson.hwGrammarPages" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwGrammarPages) + '" placeholder="예: 52-57" autocomplete="off"></label>'
+      + '<label class="field sm"><span>테스트 요일</span><select data-change="lesson.hwTestDay" data-field="lesson.hwTestDay" data-cid="' + cid + '" data-date="' + date + '">'
+      + HW_DAYS.map(function (d) { return '<option value="' + d + '"' + (d === hwTestDay ? ' selected' : '') + '>' + d + '</option>'; }).join('')
+      + '</select></label>'
+      + '<div class="hw-quick-actions"><button type="button" class="btn btn-primary btn-sm" data-act="hw-apply">기본 양식 적용</button><button type="button" class="btn btn-outline btn-sm" data-act="hw-copy">숙제만 복사</button></div>'
+      + '</div>'
+      + '<textarea class="hw-textarea" data-field="lesson.homework" data-cid="' + cid + '" data-date="' + date + '" rows="7" spellcheck="false" aria-label="다음 숙제 안내 (공통)" placeholder="예: 워크북 p.24~25 풀기, 단어 Day 12 30개 암기 (여러 줄로 써도 돼요)">' + U.esc(les.homework || '') + '</textarea>'
+      + '<div class="hw-hint">줄바꿈 그대로 저장돼요 · 만든 뒤 여기서 직접 고쳐도 돼요 · 테스트 이름(단어·리딩)은 비워 두면 그대로 두고, 원할 때만 위 <b>단어 테스트 이름</b>·<b>리딩 테스트 이름</b> 칸에 적어 주세요.</div>'
       + '</div>';
     h += '<div class="lesson-foot">'
       + '<label class="switch"><input type="checkbox" data-change="lesson.wordOn" data-cid="' + cid + '" data-date="' + date + '" ' + (wordOn ? 'checked' : '') + '><span>단어 테스트</span></label>'
@@ -1512,6 +1630,8 @@
         return;
       }
       case 'close-lesson': closeLesson(); return;
+      case 'hw-apply': await applyHwTemplate(); return;
+      case 'hw-copy': await copyHwText(); return;
 
       // --- 문법 시험
       case 'g-prev': ui.grammarMonth = U.addMonths(ui.grammarMonth, -1); render(); return;
@@ -1686,7 +1806,9 @@
       const l = D.ensureLesson(cid, date);
       l[field.split('.')[1]] = t.value;
       l.updatedAt = new Date().toISOString();
-      touch(); return;
+      touch();
+      if (t.classList && t.classList.contains('hw-textarea')) autoGrowHw(t);
+      return;
     }
 
     if (field === 'record.word' || field === 'record.reading') {
@@ -1794,6 +1916,11 @@
         }
         case 'monthStudent': CC.ui.monthStudentId = t.value; render(); return;
         case 'autoLock': st.settings.autoLockMin = Number(t.value) || 0; touch(); toast(Number(t.value) ? '자동 잠금: ' + t.value + '분' : '자동 잠금을 껐어요.', 'info'); return;
+        case 'lesson.hwTestDay': {
+          const l = D.ensureLesson(t.dataset.cid, t.dataset.date);
+          l.hwTestDay = t.value; l.updatedAt = new Date().toISOString();
+          touch(); return;
+        }
         case 'kakao-field': {
           const cfg = st.settings.kakao || (st.settings.kakao = D.defaultKakao());
           const k = t.dataset.k;

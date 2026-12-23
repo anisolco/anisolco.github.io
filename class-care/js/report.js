@@ -41,7 +41,11 @@
     lines.push(les && (les.topic || '').trim() ? '· ' + les.topic.trim() : '· 오늘 수업은 복습·문제 풀이로 진행했어요.');
     lines.push('');
     lines.push('📝 다음 숙제 안내');
-    lines.push(les && (les.homework || '').trim() ? '· ' + les.homework.trim() : '· 다음 시간까지 챙겨야 할 숙제는 없습니다.');
+    // 여러 줄 숙제 양식은 줄바꿈을 그대로 살려 블록으로 넣는다 (앞에 '· '를 붙이지 않음)
+    const hwText = les ? String(les.homework || '').trim() : '';
+    if (!hwText) lines.push('· 다음 시간까지 챙겨야 할 숙제는 없습니다.');
+    else if (hwText.indexOf('\n') >= 0) lines.push(hwText);
+    else lines.push('· ' + hwText);
     lines.push('');
     lines.push('✅ ' + name + ' 학생 오늘 기록');
 
