@@ -1,5 +1,5 @@
 /* 수업관리 (Class Care) — 화면 · 동작
- * PIN 잠금 → 오늘의 T → 수업 입력(단어/리딩 테스트, 빈칸 자동 100점) → 문법 시험 → 재시·보강
+ * PIN 잠금 → 오늘의 T → 수업 입력(단어·리딩·문법 테스트, 빈칸 자동 100점) → 문법 시험 → 재시·보강
  * → 학부모 리포트(일일·월간, 카톡 문구+학부모 전용 링크) → 반·학생 관리 → 설정
  */
 (function () {
@@ -410,12 +410,14 @@
     const hwN = recs.filter(function (r) { return r.hw; }).length;
     const words = recs.filter(function (r) { return r.status !== 'absent' && U.isScore(r.word); }).map(function (r) { return Number(r.word); });
     const reads = recs.filter(function (r) { return r.status !== 'absent' && U.isScore(r.reading); }).map(function (r) { return Number(r.reading); });
+    const grams = recs.filter(function (r) { return r.status !== 'absent' && U.isScore(r.grammar); }).map(function (r) { return Number(r.grammar); });
     const avg = function (a) { return a.length ? Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length) : null; };
     let chips = '';
     chips += '<span class="stat-chip"><i>출결</i> ' + attN + '/' + stu.length + '</span>';
     chips += '<span class="stat-chip"><i>과제</i> ' + hwN + '/' + stu.length + '</span>';
     if (avg(words) !== null) chips += '<span class="stat-chip"><i>단어</i> 평균 ' + avg(words) + '점</span>';
     if (avg(reads) !== null) chips += '<span class="stat-chip"><i>리딩</i> 평균 ' + avg(reads) + '점</span>';
+    if (avg(grams) !== null) chips += '<span class="stat-chip"><i>문법</i> 평균 ' + avg(grams) + '점</span>';
     return { chips: chips };
   }
 
@@ -424,7 +426,8 @@
   }
 
   function kindTag(kind) {
-    return '<span class="kind-tag ' + (kind === 'reading' ? 'blue' : 'sage') + '">' + (kind === 'reading' ? '리딩' : '단어') + '</span>';
+    const cls = kind === 'reading' ? 'blue' : kind === 'grammar' ? 'amber' : 'sage';
+    return '<span class="kind-tag ' + cls + '">' + D.kindNameKo(kind) + '</span>';
   }
 
   // ============================================================
@@ -453,7 +456,7 @@
 
     h += '<div class="kpi-grid">'
       + kpi('오늘 수업', todays.length, '개 반', totalTodayStudents + '명 · ' + U.daysLabel([dow]) + '요일', 'sage')
-      + kpi('재시 대상', openRt.length, '명', openRt.length ? '단어·리딩 재시 진행 중' : '모두 통과했어요', 'amber')
+      + kpi('재시 대상', openRt.length, '명', openRt.length ? '단어·리딩·문법 재시 진행 중' : '모두 통과했어요', 'amber')
       + kpi('보강 대기', pendMk.length, '명', pendMk.length ? '일정 잡고 완료 처리' : '대기 중인 보강이 없어요', 'rose')
       + kpi('월간 리포트 미발송', unsentM.length, '명', unsentM.length ? U.monthLabel(thisMonth) + ' 월간 리포트' : '이번 달 리포트 모두 발송', 'blue')
       + '</div>';
@@ -573,7 +576,8 @@
   function inputSummaryHtml(cid, date) {
     const cls = D.getClass(cid); if (!cls) return '';
     const stu = D.classStudents(cid); const pass = D.passScore(cls);
-    const att = { present: 0, late: 0, absent: 0 }, hw = { done: 0, partial: 0, missing: 0 }, w = [], r = [];
+    const lesObj = D.getLesson(cid, date);
+    const att = { present: 0, late: 0, absent: 0 }, hw = { done: 0, partial: 0, missing: 0 }, w = [], r = [], g = [];
     stu.forEach(function (s) {
       const rec = D.getRecord(cid, s.id, date); if (!rec) return;
       if (rec.status && att[rec.status] !== undefined) att[rec.status]++;
@@ -581,6 +585,7 @@
       if (rec.status !== 'absent') {
         if (U.isScore(rec.word)) w.push(Number(rec.word));
         if (U.isScore(rec.reading)) r.push(Number(rec.reading));
+        if (U.isScore(rec.grammar)) g.push(Number(rec.grammar));
       }
     });
     const avg = function (a) { return a.length ? Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length) : '-'; };
@@ -588,12 +593,17 @@
     bits.push('<span class="sum-chip"><i>출석</i> ' + att.present + '</span><span class="sum-chip"><i>지각</i> ' + att.late + '</span><span class="sum-chip"><i>결석</i> ' + att.absent + '</span>');
     bits.push('<span class="sum-sep"></span>');
     bits.push('<span class="sum-chip"><i>과제 완료</i> ' + hw.done + '</span><span class="sum-chip"><i>미완</i> ' + hw.partial + '</span><span class="sum-chip warn"><i>미제출</i> ' + hw.missing + '</span>');
-    bits.push('<span class="sum-sep"></span>');
-    bits.push('<span class="sum-chip"><i>단어 평균</i> ' + avg(w) + '</span><span class="sum-chip"><i>리딩 평균</i> ' + avg(r) + '</span>');
+    // 비워 둔(=이름 없는) 테스트는 평균 칸도 넣지 않는다
+    const used = { word: D.lessonWordOn(lesObj) || w.length > 0, reading: D.lessonReadingOn(lesObj) || r.length > 0, grammar: D.lessonGrammarOn(lesObj) || g.length > 0 };
+    const testBits = [];
+    if (used.word) testBits.push('<span class="sum-chip"><i>단어 평균</i> ' + avg(w) + '</span>');
+    if (used.reading) testBits.push('<span class="sum-chip"><i>리딩 평균</i> ' + avg(r) + '</span>');
+    if (used.grammar) testBits.push('<span class="sum-chip"><i>문법 평균</i> ' + avg(g) + '</span>');
+    if (testBits.length) { bits.push('<span class="sum-sep"></span>'); bits.push(testBits.join('')); }
     const fails = stu.filter(function (s) {
       const rec = D.getRecord(cid, s.id, date);
       if (!rec || rec.status === 'absent') return false;
-      return (U.isScore(rec.word) && Number(rec.word) < pass) || (U.isScore(rec.reading) && Number(rec.reading) < pass);
+      return D.kinds.some(function (k) { return U.isScore(rec[k]) && Number(rec[k]) < pass; });
     }).length;
     if (fails) bits.push('<span class="sum-chip fail"><i>재시 대상</i> ' + fails + '명</span>');
     return bits.join('');
@@ -698,7 +708,7 @@
     let cid = CC.ui.inputClassId;
     const cls = D.getClass(cid);
 
-    let h = '<div class="page-head"><div><h1>수업 입력</h1><p class="subline">오늘의 진도·숙제 안내와 학생별 출결·과제·단어/리딩 점수를 한 번에 남겨요. <b>점수 칸을 클릭하면 비워져</b> 바로 새 점수를 입력할 수 있고, <b>비운 채로 두면 100점</b>으로 저장돼요.</p></div></div>';
+    let h = '<div class="page-head"><div><h1>수업 입력</h1><p class="subline">오늘의 진도·숙제 안내와 학생별 출결·과제·<b>단어·리딩·문법</b> 점수를 한 번에 남겨요. <b>테스트</b> 칸에 이름을 적은 테스트만 아래 점수표와 리포트에 들어가고, <b>점수 칸을 클릭하면 비워져</b> 바로 새 점수를 입력할 수 있고 <b>비운 채로 두면 100점</b>으로 저장돼요.</p></div></div>';
 
     h += '<div class="toolbar"><div class="date-nav">'
       + '<button type="button" class="icon-btn" data-act="inp-prev" title="이전 날">‹</button>'
@@ -719,6 +729,7 @@
     const les = lesObj || {};
     const wordOn = D.lessonWordOn(lesObj);
     const readingOn = D.lessonReadingOn(lesObj);
+    const grammarOn = D.lessonGrammarOn(lesObj);
     const pass = D.passScore(cls);
     const stu = D.classStudents(cid);
     const onDay = (cls.days || []).indexOf(U.dow(date)) >= 0;
@@ -742,11 +753,15 @@
       + '</div>'
       + '</div>'
       + '<div class="test-name-block">'
-      + '<div class="test-name-head"><span class="test-name-title">테스트 이름 <em>(선택)</em></span><span class="test-name-note">원할 때만 적어요 · 비워 두면 기본 이름으로 안내돼요</span></div>'
-      + '<div class="test-name-grid">'
-      + '<label class="field"><span>단어 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.wordName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.wordName || '') + '" placeholder="' + U.esc(hwWordDay ? '예: Day ' + hwWordDay + ' 단어테스트' : '예: Day 12 단어테스트') + '"></label>'
-      + '<label class="field"><span>리딩 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.readingName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.readingName || '') + '" placeholder="' + U.esc(hwReadingS ? '예: 리딩 S' + hwReadingS : '예: Chapter 5 리딩') + '"></label>'
+      + '<div class="test-name-row">'
+      + '<span class="progress-group-title">테스트</span>'
+      + '<div class="progress-fields test-name-grid">'
+      + '<label class="field"><span>단어</span><input id="testName_word" type="text" data-field="lesson.wordName" data-on="' + (wordOn ? '1' : '0') + '" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.wordName || '') + '" placeholder="예: Day 11 단어테스트" autocomplete="off"></label>'
+      + '<label class="field"><span>리딩</span><input id="testName_reading" type="text" data-field="lesson.readingName" data-on="' + (readingOn ? '1' : '0') + '" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.readingName || '') + '" placeholder="예: 리딩 S1" autocomplete="off"></label>'
+      + '<label class="field"><span>문법</span><input id="testName_grammar" type="text" data-field="lesson.grammarName" data-on="' + (grammarOn ? '1' : '0') + '" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.grammarName || '') + '" placeholder="예: 관계대명사 테스트" autocomplete="off"></label>'
       + '</div>'
+      + '</div>'
+      + '<div class="test-name-note">비워 둔 칸은 기록·리포트에 안 들어가요</div>'
       + '</div>';
     h += '<div class="hw-block">'
       + '<div class="hw-block-head"><span class="hw-block-title">다음 숙제 안내 <em>(공통)</em></span><span class="hw-block-note">진도만 넣고 <b>기본 양식 적용</b>을 누르면 숙제 양식이 자동으로 만들어져요</span></div>'
@@ -760,11 +775,9 @@
       + '<div class="hw-quick-actions"><button type="button" class="btn btn-primary btn-sm" data-act="hw-apply">기본 양식 적용</button><button type="button" class="btn btn-outline btn-sm" data-act="hw-copy">숙제만 복사</button></div>'
       + '</div>'
       + '<textarea class="hw-textarea" data-field="lesson.homework" data-cid="' + cid + '" data-date="' + date + '" rows="7" spellcheck="false" aria-label="다음 숙제 안내 (공통)" placeholder="예: 워크북 p.24~25 풀기, 단어 Day 12 30개 암기 (여러 줄로 써도 돼요)">' + U.esc(les.homework || '') + '</textarea>'
-      + '<div class="hw-hint">줄바꿈 그대로 저장돼요 · 만든 뒤 여기서 직접 고쳐도 돼요 · 테스트 이름(단어·리딩)은 비워 두면 그대로 두고, 원할 때만 위 <b>단어 테스트 이름</b>·<b>리딩 테스트 이름</b> 칸에 적어 주세요.</div>'
+      + '<div class="hw-hint">줄바꿈 그대로 저장돼요 · 만든 뒤 여기서 직접 고쳐도 돼요 · 위 <b>테스트</b> 칸(단어·리딩·문법)에 이름을 적은 테스트만 기록되고, 비워 둔 칸은 기록·리포트에 안 들어가요.</div>'
       + '</div>';
     h += '<div class="lesson-foot">'
-      + '<label class="switch"><input type="checkbox" data-change="lesson.wordOn" data-cid="' + cid + '" data-date="' + date + '" ' + (wordOn ? 'checked' : '') + '><span>단어 테스트</span></label>'
-      + '<label class="switch"><input type="checkbox" data-change="lesson.readingOn" data-cid="' + cid + '" data-date="' + date + '" ' + (readingOn ? 'checked' : '') + '><span>리딩 테스트</span></label>'
       + '<span class="hint">통과 기준 <b>' + pass + '점</b> · <button type="button" class="linklike" data-act="goto" data-view="manage">반 관리에서 변경</button></span>'
       + '<span class="hint tip">💡 100점 칸을 클릭하면 비워져요 · 비운 채로 두면 100점 · 입력 후 <kbd>Enter</kbd>로 다음 학생에게!</span>'
       + '</div></section>';
@@ -774,14 +787,35 @@
       return h;
     }
 
-    h += '<section class="card table-card"><div class="card-head"><h3>학생 기록 <span class="count-badge">' + stu.length + '명</span></h3><div class="head-actions">'
+    h += '<div id="studentTableWrap">' + studentTableHtml(cid, date) + '</div>';
+    return h;
+  }
+
+  // 학생 기록 표 — 테스트 칸(단어·리딩·문법)에 이름을 적은 과목만 입력 열이 살아난다.
+  // 이름 없이 점수만 저장된 예전 기록은 그 학생 칸에 한해 "미시행" 대신 그대로 보이게 둔다.
+  function studentTableHtml(cid, date) {
+    const cls = D.getClass(cid); if (!cls) return '';
+    const stu = D.classStudents(cid); if (!stu.length) return '';
+    const lesObj = D.getLesson(cid, date);
+    const pass = D.passScore(cls);
+    const closed = lesObj && lesObj.closedAt;
+    const on = { word: D.lessonWordOn(lesObj), reading: D.lessonReadingOn(lesObj), grammar: D.lessonGrammarOn(lesObj) };
+    const has = { word: false, reading: false, grammar: false };
+    stu.forEach(function (s) {
+      const r = D.getRecord(cid, s.id, date); if (!r) return;
+      D.kinds.forEach(function (k) { if (U.isScore(r[k])) has[k] = true; });
+    });
+    const colOn = function (k) { return on[k] || has[k]; };
+
+    let h = '<section class="card table-card"><div class="card-head"><h3>학생 기록 <span class="count-badge">' + stu.length + '명</span></h3><div class="head-actions">'
       + '<button type="button" class="btn btn-ghost btn-sm" data-act="fill-status" data-v="present">미입력 출석 채우기</button>'
       + '<button type="button" class="btn btn-ghost btn-sm" data-act="fill-hw" data-v="done">미입력 과제 완료 채우기</button>'
       + '</div></div>';
     h += '<div class="table-wrap"><table class="input-table"><thead><tr>'
       + '<th class="col-no">#</th><th class="col-name">학생</th><th>출결</th><th>과제</th>'
-      + '<th class="col-score' + (wordOn ? '' : ' off') + '">단어 <span>/ ' + pass + '</span></th>'
-      + '<th class="col-score' + (readingOn ? '' : ' off') + '">리딩 <span>/ ' + pass + '</span></th>'
+      + '<th class="col-score' + (colOn('word') ? '' : ' off') + '">단어 <span>/ ' + pass + '</span></th>'
+      + '<th class="col-score' + (colOn('reading') ? '' : ' off') + '">리딩 <span>/ ' + pass + '</span></th>'
+      + '<th class="col-score' + (colOn('grammar') ? '' : ' off') + '">문법 <span>/ ' + pass + '</span></th>'
       + '<th class="col-comment">한마디</th></tr></thead><tbody>';
     stu.forEach(function (s, i) {
       const r = D.getRecord(cid, s.id, date) || {};
@@ -792,8 +826,9 @@
         + '<td class="col-name"><div class="stu-name">' + U.esc(s.name) + (s.isSample ? ' <span class="chip-sample">예시</span>' : '') + '</div>' + (s.phone ? '<div class="stu-phone">' + U.esc(s.phone) + '</div>' : '') + '</td>'
         + '<td>' + segStatus(stVal) + '</td>'
         + '<td>' + segHw(hwVal) + '</td>'
-        + '<td class="col-score">' + scoreCell('word', r.word, absent, wordOn, pass, s.id) + '</td>'
-        + '<td class="col-score">' + scoreCell('reading', r.reading, absent, readingOn, pass, s.id) + '</td>'
+        + '<td class="col-score">' + scoreCell('word', r.word, absent, on.word || U.isScore(r.word), pass, s.id) + '</td>'
+        + '<td class="col-score">' + scoreCell('reading', r.reading, absent, on.reading || U.isScore(r.reading), pass, s.id) + '</td>'
+        + '<td class="col-score">' + scoreCell('grammar', r.grammar, absent, on.grammar || U.isScore(r.grammar), pass, s.id) + '</td>'
         + '<td class="col-comment"><input class="comment-inp" type="text" data-field="record.comment" data-cid="' + cid + '" data-sid="' + s.id + '" data-date="' + date + '" value="' + U.esc(r.comment || '') + '" placeholder="예: 발음을 정확히 고쳐 냄"></td>'
         + '</tr>';
     });
@@ -801,6 +836,11 @@
     h += '<div class="table-foot"><div class="sum-chips" id="inputSummary">' + inputSummaryHtml(cid, date) + '</div>'
       + '<button type="button" class="btn btn-navy" data-act="close-lesson">' + (closed ? '오늘 수업 다시 마감 ✓' : '오늘 수업 마감 ✓') + '</button></div></section>';
     return h;
+  }
+
+  function refreshStudentTable() {
+    const wrap = document.getElementById('studentTableWrap'); if (!wrap) return;
+    wrap.innerHTML = studentTableHtml(CC.ui.inputClassId, CC.ui.inputDate);
   }
 
   function updateScoreTag(inputEl, value, cid) {
@@ -832,14 +872,13 @@
       const r = D.getRecord(cid, s.id, date);
       if (!r || !r.status) { emptyRec++; return; }
       if (r.status === 'present' || r.status === 'late') {
-        if (D.lessonWordOn(l) && !U.isScore(r.word)) blanks++;
-        if (D.lessonReadingOn(l) && !U.isScore(r.reading)) blanks++;
+        D.kinds.forEach(function (k) { if (D.lessonKindOn(l, k) && !U.isScore(r[k])) blanks++; });
       }
     });
     let msg = '';
     if (blanks) msg += '출석·지각 학생의 빈 점수 칸 <b>' + blanks + '개</b>는 <b>100점</b>으로 채워 저장할게요.<br>';
     if (emptyRec) msg += '출결이 비어 있는 학생이 <b>' + emptyRec + '명</b> 있어요(기록 없음으로 남아요).<br>';
-    const progAny = ['progressReading', 'progressGrammar', 'progressWriting'].some(function (k) { return String(l[k] || '').trim(); });
+    const progAny = ['progressReading', 'progressGrammar', 'progressWriting', 'wordName', 'readingName', 'grammarName'].some(function (k) { return String(l[k] || '').trim(); });
     if (!(l.topic || '').trim() && !progAny && !(l.homework || '').trim()) msg += '오늘 진도와 숙제 안내가 비어 있어요.<br>';
     msg += '오늘 수업을 마감할까요?';
     const ok = await uiConfirm({ title: '오늘 수업 마감', html: msg, okText: '마감하기' });
@@ -990,7 +1029,7 @@
     const stu = D.getStudent(rt.studentId);
     if (passed) { rt.status = 'passed'; rt.passedRound = round; rt.passedAt = new Date().toISOString(); rt.passedDate = U.todayStr(); }
     touch(); render();
-    if (passed) toast((stu ? stu.name : '') + ' 학생 ' + (rt.testKind === 'reading' ? '리딩' : '단어') + ' ' + round + '차 통과! 👏', 'ok');
+    if (passed) toast((stu ? stu.name : '') + ' 학생 ' + D.kindNameKo(rt.testKind) + ' ' + round + '차 통과! 👏', 'ok');
     else toast(round + '차 ' + sc + '점 기록 — 기준 ' + pass + '점까지 ' + (pass - sc) + '점 남았어요.', 'info');
   }
 
@@ -1067,14 +1106,14 @@
     if (rec.status) out += '<span class="pill ' + (rec.status === 'present' ? 'sage' : rec.status === 'late' ? 'amber' : 'red') + '">' + ({ present: '출석', late: '지각', absent: '결석' }[rec.status]) + '</span>';
     if (rec.hw) out += '<span class="pill ' + (rec.hw === 'done' ? 'sage' : rec.hw === 'partial' ? 'amber' : 'red') + '">과제 ' + ({ done: '완료', partial: '미완', missing: '미제출' }[rec.hw]) + '</span>';
     if (rec.status !== 'absent') {
-      ['word', 'reading'].forEach(function (k) {
+      D.kinds.forEach(function (k) {
         if (!U.isScore(rec[k])) return;
         const ok = Number(rec[k]) >= pass;
-        out += '<span class="pill ' + (ok ? 'sage' : 'amber') + '">' + (k === 'word' ? '단어' : '리딩') + ' ' + rec[k] + (ok ? ' 통과' : ' 재시') + '</span>';
+        out += '<span class="pill ' + (ok ? 'sage' : 'amber') + '">' + D.kindNameKo(k) + ' ' + rec[k] + (ok ? ' 통과' : ' 재시') + '</span>';
       });
     }
     D.state.retests.filter(function (r) { return r.classId === cls.id && r.studentId === t.student.id && r.examDate === date; }).forEach(function (rt) {
-      const k = rt.testKind === 'reading' ? '리딩' : '단어';
+      const k = D.kindNameKo(rt.testKind);
       if (rt.status === 'passed') out += '<span class="pill sage">' + k + ' ' + rt.passedRound + '차 통과</span>';
       else out += '<span class="pill amber">' + k + ' 재시 중</span>';
     });
@@ -1565,7 +1604,7 @@
       + '<ul class="tips-list">'
       + '<li><b>수업 입력</b>에서 100점으로 들어 있는 점수 칸을 <b>클릭하면 빈칸</b>이 돼서 바로 새 점수를 넣을 수 있어요. 빈칸으로 넘어가면 다시 <b>100점</b>으로 저장돼요. 감점·미통과 학생만 점수를 넣으세요.</li>'
       + '<li>점수 입력 후 <kbd>Enter</kbd>를 누르면 <b>다음 학생</b>의 같은 점수 칸으로 넘어가요.</li>'
-      + '<li><b>단어 테스트</b>와 <b>리딩 테스트</b>를 각각 켜고 끌 수 있어요. 끈 테스트는 기록·리포트에서 빠져요.</li>'
+      + '<li>수업 입력의 <b>테스트</b> 칸(단어·리딩·문법)에 이름을 적은 테스트만 기록돼요. 칸을 비워 두면 그 테스트는 점수표·일일 리포트·재시·자동 100점에서 빠지고, 이름을 적으면 바로 켜져요.</li>'
       + '<li>기준 점수 미만이면 <b>재시 대상</b>에 자동 등록되고, 통과할 때까지 ‘1차 70점 → 2차 85점 → 2차 통과’처럼 이력이 남아요.</li>'
       + '<li><b>결석</b>으로 표시하면 <b>보강 대기</b>에 자동 등록돼요.</li>'
       + '<li><b>문법 시험</b>은 월 1~4회차까지 기록하면 <b>월간 리포트</b>에 자동으로 들어가요.</li>'
@@ -1612,7 +1651,7 @@
         const v = el.dataset.v;
         const nowSame = rec.status === v;
         rec.status = nowSame ? '' : v;
-        if (rec.status === 'absent') { rec.word = null; rec.reading = null; }
+        if (rec.status === 'absent') { rec.word = null; rec.reading = null; rec.grammar = null; }
         rec.updatedAt = new Date().toISOString();
         if (rec.status === 'present' || rec.status === 'late') D.autoFillScore(cid, date, sid);
         D.reconcileRecord(cid, sid, date);
@@ -1633,7 +1672,7 @@
           const rec = D.ensureRecord(cid, s.id, date);
           if (!rec.status) { rec.status = 'present'; n++; }
         });
-        if (n) { D.autoFillScore(cid, date); D.reconcileClassDate(cid, date); touch(); render(); toast('미입력 ' + n + '명을 출석으로 채웠어요. 빈 점수는 100점 처리됐어요.', 'ok'); }
+        if (n) { D.autoFillScore(cid, date); D.reconcileClassDate(cid, date); touch(); render(); toast('미입력 ' + n + '명을 출석으로 채웠어요.' + (D.lessonWordOn(D.getLesson(cid, date)) || D.lessonReadingOn(D.getLesson(cid, date)) || D.lessonGrammarOn(D.getLesson(cid, date)) ? ' 시행 중인 테스트의 빈 점수는 100점 처리됐어요.' : ' 테스트 칸이 비어 있어 점수는 기록하지 않았어요.'), 'ok'); }
         else toast('이미 모든 학생의 출결이 입력되어 있어요.', 'info');
         return;
       }
@@ -1821,15 +1860,35 @@
 
     if (field.indexOf('lesson.') === 0) {
       const cid = t.dataset.cid, date = t.dataset.date;
+      const key = field.split('.')[1];
       const l = D.ensureLesson(cid, date);
-      l[field.split('.')[1]] = t.value;
+      l[key] = t.value;
       l.updatedAt = new Date().toISOString();
+      if (key === 'wordName' || key === 'readingName' || key === 'grammarName') {
+        // 테스트 칸: 이름을 적으면 바로 켜지고(빈 점수는 100점), 비우면 꺼진다.
+        // 기록 정리(점수 비우기)는 칸을 완전히 비운 채로 나갈 때(onChange) 한다.
+        const kind = key.slice(0, -4);
+        const nowOn = String(t.value || '').trim() !== '';
+        const prevOn = t.dataset.on === '1';
+        if (nowOn !== prevOn) {
+          t.dataset.on = nowOn ? '1' : '0';
+          if (nowOn) {
+            const filled = D.autoFillScore(cid, date);
+            D.reconcileClassDate(cid, date);
+            refreshStudentTable();
+            toast(D.kindNameKo(kind) + ' 테스트를 켰어요' + (filled ? ' · 빈칸 ' + filled + '개를 100점으로 채웠어요' : ' · 아래 점수표에 열렸어요'), 'info');
+          } else {
+            D.reconcileClassDate(cid, date);
+            refreshStudentTable();
+          }
+        }
+      }
       touch();
       if (t.classList && t.classList.contains('hw-textarea')) autoGrowHw(t);
       return;
     }
 
-    if (field === 'record.word' || field === 'record.reading') {
+    if (field === 'record.word' || field === 'record.reading' || field === 'record.grammar') {
       const kind = field.split('.')[1];
       const sid = t.dataset.sid; const cid = CC.ui.inputClassId, date = CC.ui.inputDate;
       if (!sid || !cid) return;
@@ -1915,19 +1974,6 @@
           toast(t.checked ? '발송 완료로 표시했어요.' : '발송 완료를 해제했어요.', t.checked ? 'ok' : 'info');
           return;
         }
-        case 'lesson.wordOn':
-        case 'lesson.readingOn': {
-          const cid = t.dataset.cid, date = t.dataset.date;
-          const l = D.ensureLesson(cid, date);
-          const k = ch.split('.')[1];
-          l[k] = t.checked; l.updatedAt = new Date().toISOString();
-          let filled = 0;
-          if (t.checked) filled = D.autoFillScore(cid, date);
-          else D.reconcileClassDate(cid, date);
-          touch(); render();
-          toast((k === 'wordOn' ? '단어 테스트' : '리딩 테스트') + (t.checked ? '를 켰어요' : '를 껐어요') + (filled ? ' · 빈칸 ' + filled + '개를 100점으로 채웠어요' : ''), 'info');
-          return;
-        }
         case 'makeup.method': {
           const mk = st.makeups.find(function (m) { return m.id === t.dataset.mid; }); if (!mk) return;
           mk.method = t.value; touch(); return;
@@ -1949,6 +1995,26 @@
       }
     }
     const field = t.dataset.field;
+    // 테스트 칸(단어·리딩·문법 이름)을 완전히 비운 채로 나가면 그 테스트의 점수·재시를 기록에서 뺀다
+    if (field === 'lesson.wordName' || field === 'lesson.readingName' || field === 'lesson.grammarName') {
+      const cid = t.dataset.cid, date = t.dataset.date;
+      const kind = field.split('.')[1].slice(0, -4);
+      const l = D.ensureLesson(cid, date);
+      l[field.split('.')[1]] = t.value;
+      l.updatedAt = new Date().toISOString();
+      if (!String(t.value || '').trim()) {
+        let cleared = 0;
+        D.classStudents(cid).forEach(function (s) {
+          const r = D.getRecord(cid, s.id, date);
+          if (r && U.isScore(r[kind])) { r[kind] = null; r.updatedAt = new Date().toISOString(); cleared++; }
+        });
+        if (cleared) toast('빈 칸으로 둔 ' + D.kindNameKo(kind) + ' 테스트는 기록에서 뺐어요.', 'info');
+      }
+      D.reconcileClassDate(cid, date);
+      touch();
+      refreshStudentTable();
+      return;
+    }
     if (field && t.tagName === 'SELECT') {
       if (field.indexOf('settings.') === 0) { U.setPath(st, field, t.value); touch(); }
       return;
@@ -1999,11 +2065,15 @@
     }
   }
 
-  // 점수 칸(단어·리딩)을 클릭/포커스하면: 자동 기본값 100은 즉시 빈칸으로 비우고,
+  function isRecordScoreField(field) {
+    return field === 'record.word' || field === 'record.reading' || field === 'record.grammar';
+  }
+
+  // 점수 칸(단어·리딩·문법)을 클릭/포커스하면: 자동 기본값 100은 즉시 빈칸으로 비우고,
   // 그 밖의 점수(예: 75)는 실수로 지우지 않도록 전체 선택만 해 둔다.
   function onFocusIn(e) {
     const t = e.target; if (!t || !t.dataset) return;
-    if (t.dataset.field !== 'record.word' && t.dataset.field !== 'record.reading') return;
+    if (!isRecordScoreField(t.dataset.field)) return;
     if (t.value.trim() === '100') {
       t.value = '';
       t.classList.add('blank');
@@ -2019,7 +2089,7 @@
   function onFocusOut(e) {
     const t = e.target; if (!t || !t.dataset) return;
 
-    if (t.dataset.field === 'record.word' || t.dataset.field === 'record.reading') {
+    if (isRecordScoreField(t.dataset.field)) {
       const kind = t.dataset.field.split('.')[1];
       const sid = t.dataset.sid; const cid = CC.ui.inputClassId, date = CC.ui.inputDate;
       if (!sid || !cid) return;

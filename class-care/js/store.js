@@ -82,27 +82,34 @@
     ensureLesson: function (cid, date) {
       const st = S.state, k = lessonKey(cid, date);
       if (!st.lessons[k]) {
-        st.lessons[k] = { topic: '', homework: '', wordName: '', readingName: '', wordOn: true, readingOn: true, closedAt: null, updatedAt: new Date().toISOString() };
+        st.lessons[k] = { topic: '', homework: '', wordName: '', readingName: '', grammarName: '', wordOn: true, readingOn: true, closedAt: null, updatedAt: new Date().toISOString() };
       }
       return st.lessons[k];
     },
-    lessonWordOn: function (l) { return !l || l.wordOn !== false; },
-    lessonReadingOn: function (l) { return !l || l.readingOn !== false; },
+    // v1.0.8: 테스트 칸에 이름을 적은 것만 그 테스트를 '시행'으로 본다. 비워 두면 기록·리포트·재시·자동 100점에서 빠진다.
+    lessonWordOn: function (l) { return !!(l && String(l.wordName || '').trim()); },
+    lessonReadingOn: function (l) { return !!(l && String(l.readingName || '').trim()); },
+    lessonGrammarOn: function (l) { return !!(l && String(l.grammarName || '').trim()); },
+    lessonKindOn: function (l, kind) { return kind === 'word' ? S.lessonWordOn(l) : kind === 'reading' ? S.lessonReadingOn(l) : S.lessonGrammarOn(l); },
+    kinds: ['word', 'reading', 'grammar'],
+    kindNameKo: function (kind) { return kind === 'reading' ? '리딩' : kind === 'grammar' ? '문법' : '단어'; },
     wordLabel: function (l) { return ((l && l.wordName) || '').trim() || '단어 테스트'; },
     readingLabel: function (l) { return ((l && l.readingName) || '').trim() || '리딩 테스트'; },
+    grammarLabel: function (l) { return ((l && l.grammarName) || '').trim() || '문법 테스트'; },
+    labelFor: function (l, kind) { return kind === 'word' ? S.wordLabel(l) : kind === 'reading' ? S.readingLabel(l) : S.grammarLabel(l); },
 
     getRecord: function (cid, sid, date) { return ((S.state && S.state.records) || {})[recKey(cid, sid, date)] || null; },
     ensureRecord: function (cid, sid, date) {
       const st = S.state, k = recKey(cid, sid, date);
       if (!st.records[k]) {
-        st.records[k] = { date: date, classId: cid, studentId: sid, status: '', hw: '', word: null, reading: null, comment: '', updatedAt: new Date().toISOString() };
+        st.records[k] = { date: date, classId: cid, studentId: sid, status: '', hw: '', word: null, reading: null, grammar: null, comment: '', updatedAt: new Date().toISOString() };
       }
       return st.records[k];
     },
     hasRecord: function (r) {
-      return !!(r && (r.status || r.hw || U.isScore(r.word) || U.isScore(r.reading) || (r.comment || '').trim()));
+      return !!(r && (r.status || r.hw || U.isScore(r.word) || U.isScore(r.reading) || U.isScore(r.grammar) || (r.comment || '').trim()));
     },
-    hasLesson: function (l) { return !!(l && ((l.topic || '').trim() || (l.homework || '').trim() || ['progressReading', 'progressGrammar', 'progressWriting'].some(function (k) { return String(l[k] || '').trim(); }))); },
+    hasLesson: function (l) { return !!(l && ((l.topic || '').trim() || (l.homework || '').trim() || ['progressReading', 'progressGrammar', 'progressWriting', 'wordName', 'readingName', 'grammarName'].some(function (k) { return String(l[k] || '').trim(); }))); },
 
     verdict: function (score, pass) {
       if (!U.isScore(score)) return '';
@@ -117,10 +124,10 @@
       const r = st.records[recKey(cid, sid, date)];
       const l = st.lessons[lessonKey(cid, date)] || null;
       const pass = S.passScore(cls);
-      const attended = !!(r && (r.status === 'present' || r.status === 'late' || (!r.status && (U.isScore(r.word) || U.isScore(r.reading)))));
+      const attended = !!(r && (r.status === 'present' || r.status === 'late' || (!r.status && (U.isScore(r.word) || U.isScore(r.reading) || U.isScore(r.grammar)))));
 
-      ['word', 'reading'].forEach(function (kind) {
-        const enabled = kind === 'word' ? S.lessonWordOn(l) : S.lessonReadingOn(l);
+      S.kinds.forEach(function (kind) {
+        const enabled = S.lessonKindOn(l, kind);
         const v = (attended && enabled) ? S.verdict(r[kind], pass) : '';
         const need = v === 'fail';
         const existing = st.retests.find(function (x) {
@@ -130,7 +137,7 @@
           return x.classId === cid && x.studentId === sid && x.examDate === date && x.testKind === kind;
         });
         if (need) {
-          const label = kind === 'word' ? S.wordLabel(l) : S.readingLabel(l);
+          const label = S.labelFor(l, kind);
           if (existing) {
             existing.firstScore = Number(r[kind]);
             existing.examName = label;
@@ -180,7 +187,6 @@
       const cls = S.getClass(cid);
       if (!cls) return 0;
       const l = st.lessons[lessonKey(cid, date)] || null;
-      const wOn = S.lessonWordOn(l), rOn = S.lessonReadingOn(l);
       let filled = 0;
       S.classStudents(cid).forEach(function (stu) {
         if (onlyStudentId && stu.id !== onlyStudentId) return;
@@ -188,8 +194,9 @@
         if (!r) return;
         if (!(r.status === 'present' || r.status === 'late')) return;
         let changed = false;
-        if (wOn && !U.isScore(r.word)) { r.word = 100; filled++; changed = true; }
-        if (rOn && !U.isScore(r.reading)) { r.reading = 100; filled++; changed = true; }
+        S.kinds.forEach(function (kind) {
+          if (S.lessonKindOn(l, kind) && !U.isScore(r[kind])) { r[kind] = 100; filled++; changed = true; }
+        });
         if (changed) r.updatedAt = new Date().toISOString();
         S.reconcileRecord(cid, stu.id, date);
       });
@@ -204,7 +211,7 @@
       const l = st.lessons[lessonKey(cid, date)] || null;
       const r = st.records[recKey(cid, sid, date)];
       if (!r || !(r.status === 'present' || r.status === 'late')) return false;
-      const enabled = kind === 'word' ? S.lessonWordOn(l) : S.lessonReadingOn(l);
+      const enabled = S.lessonKindOn(l, kind);
       if (!enabled || U.isScore(r[kind])) return false;
       r[kind] = 100;
       r.updatedAt = new Date().toISOString();
@@ -392,7 +399,7 @@
         ss.forEach(function (s) { roster.push([c.name, U.daysLabel(c.days), c.time || '', S.passScore(c), s.name, s.phone || '']); });
       });
 
-      const log = [['날짜', '요일', '반', '학생', '출결', '과제', '단어', '리딩', '재시', '보강', '코멘트', '오늘 진도', '다음 숙제', '리포트']];
+      const log = [['날짜', '요일', '반', '학생', '출결', '과제', '단어', '리딩', '문법', '재시', '보강', '코멘트', '오늘 진도', '다음 숙제', '리포트']];
       const STATUS_KO = { present: '출석', late: '지각', absent: '결석' };
       const HW_KO = { done: '완료', partial: '미완', missing: '미제출' };
       const recs = Object.keys(st.records).map(function (k) { return st.records[k]; })
@@ -408,7 +415,7 @@
         const l = st.lessons[lessonKey(r.classId, r.date)] || null;
         const rts = st.retests.filter(function (x) { return x.classId === r.classId && x.studentId === r.studentId && x.examDate === r.date; });
         const rtTxt = rts.map(function (x) {
-          const kind = x.testKind === 'reading' ? '리딩' : '단어';
+          const kind = S.kindNameKo(x.testKind);
           if (x.status === 'passed') return kind + ' ' + x.passedRound + '차 통과';
           return kind + ' 재시중(' + (x.attempts ? x.attempts.length : 0) + '회 응시)';
         }).join(' / ');
@@ -418,7 +425,7 @@
         log.push([
           r.date, U.WEEK_KO[U.dow(r.date)], c.name, s.name,
           STATUS_KO[r.status] || '', HW_KO[r.hw] || '',
-          U.isScore(r.word) ? Number(r.word) : '', U.isScore(r.reading) ? Number(r.reading) : '',
+          U.isScore(r.word) ? Number(r.word) : '', U.isScore(r.reading) ? Number(r.reading) : '', U.isScore(r.grammar) ? Number(r.grammar) : '',
           rtTxt, mkTxt, r.comment || '',
           (l && l.topic) || '', (l && l.homework) || '', (rep && rep.sent) ? '발송' : ''
         ]);

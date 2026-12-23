@@ -25,6 +25,7 @@
     const name = student.name;
     const wordLabel = S.wordLabel(les);
     const readingLabel = S.readingLabel(les);
+    const grammarLabel = S.grammarLabel(les);
     const rts = st.retests.filter(function (r) { return r.classId === cls.id && r.studentId === student.id && r.examDate === date; });
     const rtToday = st.retests.filter(function (r) {
       return r.classId === cls.id && r.studentId === student.id && r.status === 'passed' && r.passedDate === date && r.examDate !== date;
@@ -74,7 +75,8 @@
       else { lines.push('· 과제 : 미제출 — 다음 시간까지 꼭 챙겨올 수 있도록 격려 부탁드려요.'); hasMissingHw = true; }
     }
     if (rec && rec.status !== 'absent') {
-      [['word', wordLabel], ['reading', readingLabel]].forEach(function (p) {
+      // 이름을 적은(시행한) 테스트 점수만 들어간다 — 빈 칸은 점수가 생기지 않으므로 어느 것도 출력되지 않는다
+      [['word', wordLabel], ['reading', readingLabel], ['grammar', grammarLabel]].forEach(function (p) {
         const kind = p[0], label = p[1];
         if (!U.isScore(rec[kind])) return;
         anyRec = true;
@@ -87,7 +89,7 @@
         }
       });
       rts.forEach(function (rt) {
-        const kindName = rt.testKind === 'reading' ? '리딩' : '단어';
+        const kindName = S.kindNameKo(rt.testKind);
         if (rt.status === 'passed') {
           lines.push('· ' + kindName + ' 재시 : ' + seqText(rt.attempts) + ', ' + rt.passedRound + '차 만에 통과했어요! 끝까지 해낸 끈기가 정말 대견합니다 👏');
         } else if (rt.attempts && rt.attempts.length) {
@@ -97,7 +99,7 @@
       });
     }
     rtToday.forEach(function (rt) {
-      const kindName = rt.testKind === 'reading' ? '리딩' : '단어';
+      const kindName = S.kindNameKo(rt.testKind);
       lines.push('· 지난 시험 재시(' + kindName + ') : ' + seqText(rt.attempts) + ', ' + rt.passedRound + '차 통과! 끝까지 마무리한 모습이 정말 대견해요 👏');
     });
     if (mk) {
@@ -193,7 +195,7 @@
     let extra = 0;
     stats.passedRt.forEach(function (rt) {
       extra++;
-      const kindName = rt.testKind === 'reading' ? '리딩' : '단어';
+      const kindName = S.kindNameKo(rt.testKind);
       lines.push('· ' + kindName + ' 재시 : ' + U.fmtShort(rt.examDate) + ' 시험 — ' + seqText(rt.attempts) + ', ' + rt.passedRound + '차 만에 통과! 👏');
     });
     stats.mkDone.forEach(function (m) {
@@ -244,10 +246,10 @@
       grammar: stats.grammar.map(function (v) { return U.isScore(v) ? Number(v) : null; }),
       gAvg: stats.gAvg,
       passedRt: stats.passedRt.map(function (rt) {
-        return { k: rt.testKind === 'reading' ? '리딩' : '단어', d: rt.examDate, t: seqText(rt.attempts), r: rt.passedRound };
+        return { k: S.kindNameKo(rt.testKind), d: rt.examDate, t: seqText(rt.attempts), r: rt.passedRound };
       }),
       openRt: stats.openRt.map(function (rt) {
-        return { k: rt.testKind === 'reading' ? '리딩' : '단어', d: rt.examDate, t: seqText(rt.attempts) || '재시 전' };
+        return { k: S.kindNameKo(rt.testKind), d: rt.examDate, t: seqText(rt.attempts) || '재시 전' };
       }),
       mkDone: stats.mkDone.map(function (m) {
         return { d: (m.doneDate || m.absentDate), a: m.absentDate, s: m.scheduledAt || '', m: m.method || '' };
