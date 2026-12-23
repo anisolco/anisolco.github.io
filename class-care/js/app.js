@@ -726,15 +726,23 @@
     const hwGrammarPages = String(les.hwGrammarPages || '');
     const hwTestDay = les.hwTestDay || defaultHwTestDay(date, cls);
     const HW_DAYS = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
-    h += '<div class="lesson-grid">'
-      + '<label class="field"><span>오늘 진도</span><input type="text" data-field="lesson.topic" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.topic || '') + '" placeholder="예: Unit 7. 관계대명사 who/which 정리"></label>'
-      + '<label class="field"><span>단어 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.wordName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.wordName || '') + '" placeholder="' + U.esc(hwWordDay ? '예: Day ' + hwWordDay + ' 단어테스트' : '예: Day 12 단어테스트') + '"></label>'
-      + '<label class="field"><span>리딩 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.readingName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.readingName || '') + '" placeholder="' + U.esc(hwReadingS ? '예: 리딩 S' + hwReadingS : '예: Chapter 5 리딩') + '"></label>'
+    h += '<div class="progress-group">'
+      + '<div class="progress-group-head">'
+      + '<span class="progress-group-title">오늘 진도</span>'
+      + '<label class="field progress-topic"><span>한 줄 요약 <em>(선택)</em></span><input type="text" data-field="lesson.topic" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.topic || '') + '" placeholder="예: Unit 7. 관계대명사 who/which 정리"></label>'
       + '</div>'
-      + '<div class="lesson-grid lesson-progress-grid">'
+      + '<div class="progress-sub-grid">'
       + '<label class="field"><span>리딩</span><input type="text" data-field="lesson.progressReading" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressReading || '') + '" placeholder="예: S1 본문 해석" autocomplete="off"></label>'
       + '<label class="field"><span>문법</span><input type="text" data-field="lesson.progressGrammar" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressGrammar || '') + '" placeholder="예: Unit 7. 관계대명사 who/which" autocomplete="off"></label>'
       + '<label class="field"><span>영작</span><input type="text" data-field="lesson.progressWriting" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressWriting || '') + '" placeholder="예: 관계대명사 문장 5개" autocomplete="off"></label>'
+      + '</div>'
+      + '</div>'
+      + '<div class="test-name-block">'
+      + '<div class="test-name-head"><span class="test-name-title">테스트 이름 <em>(선택)</em></span><span class="test-name-note">원할 때만 적어요 · 비워 두면 기본 이름으로 안내돼요</span></div>'
+      + '<div class="test-name-grid">'
+      + '<label class="field"><span>단어 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.wordName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.wordName || '') + '" placeholder="' + U.esc(hwWordDay ? '예: Day ' + hwWordDay + ' 단어테스트' : '예: Day 12 단어테스트') + '"></label>'
+      + '<label class="field"><span>리딩 테스트 이름 <em>(선택)</em></span><input type="text" data-field="lesson.readingName" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.readingName || '') + '" placeholder="' + U.esc(hwReadingS ? '예: 리딩 S' + hwReadingS : '예: Chapter 5 리딩') + '"></label>'
+      + '</div>'
       + '</div>';
     h += '<div class="hw-block">'
       + '<div class="hw-block-head"><span class="hw-block-title">다음 숙제 안내 <em>(공통)</em></span><span class="hw-block-note">진도만 넣고 <b>기본 양식 적용</b>을 누르면 숙제 양식이 자동으로 만들어져요</span></div>'
