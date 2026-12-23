@@ -292,9 +292,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .progress-fields .field > span { font-size: 11.5px; font-weight: 700; color: var(--sage-deep); }
 /* 테스트 한 줄 — 오늘 진도 행과 같은 톤(▍테스트 + 단어·리딩·문법 3칸). 비워 둔 칸은 기록·리포트에 안 들어감 */
 .test-name-block { margin-top: 11px; padding-top: 11px; border-top: 1px dashed var(--line); }
-.test-name-row { display: flex; align-items: flex-end; gap: 14px; }
+.test-name-row { display: flex; align-items: flex-end; gap: 14px; padding: 0 14px; }
 .test-name-grid { flex: 1; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.test-name-note { margin-top: 7px; padding-left: 70px; font-size: 12px; color: var(--sage-deep); font-weight: 600; }
+.test-name-note { margin-top: 7px; padding-left: 84px; font-size: 12px; color: var(--sage-deep); font-weight: 600; }
 
 /* 숙제 기본 양식 (간편 진도 입력 + 여러 줄 숙제) */
 .hw-block { margin-top: 13px; padding-top: 13px; border-top: 1px dashed var(--line); }
@@ -607,7 +607,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   .progress-row { flex-direction: column; align-items: stretch; gap: 6px; }
   .progress-group-title { line-height: 1.4; }
   .progress-fields { grid-template-columns: 1fr; }
-  .test-name-row { flex-direction: column; align-items: stretch; gap: 6px; }
+  .test-name-row { flex-direction: column; align-items: stretch; gap: 6px; padding: 0; }
   .test-name-grid { grid-template-columns: 1fr; }
   .test-name-note { padding-left: 0; }
   .hw-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }

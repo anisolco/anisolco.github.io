@@ -2009,10 +2009,14 @@
           if (r && U.isScore(r[kind])) { r[kind] = null; r.updatedAt = new Date().toISOString(); cleared++; }
         });
         if (cleared) toast('빈 칸으로 둔 ' + D.kindNameKo(kind) + ' 테스트는 기록에서 뺐어요.', 'info');
+        D.reconcileClassDate(cid, date);
+        touch();
+        if (cleared) refreshStudentTable();
+        return;
       }
+      // 이름을 고친 경우에는 표 모양이 달라지지 않으므로 표를 다시 그리지 않는다 (클릭이 씹히지 않게)
       D.reconcileClassDate(cid, date);
       touch();
-      refreshStudentTable();
       return;
     }
     if (field && t.tagName === 'SELECT') {
