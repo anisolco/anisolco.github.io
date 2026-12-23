@@ -59,13 +59,15 @@
 
   function openModal(opts) {
     const back = $('#modal');
+    const card = back.querySelector('.modal-card');
+    if (card) card.classList.toggle('wide', !!opts.wide);
     $('#mTitle').textContent = opts.title || '';
     $('#mBody').innerHTML = opts.html || '';
     const actions = $('#mActions'); actions.innerHTML = '';
     (opts.actions || [{ label: '닫기', kind: 'ghost' }]).forEach(function (a) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn ' + (a.kind === 'primary' ? 'btn-primary' : a.kind === 'danger' ? 'btn-danger' : a.kind === 'navy' ? 'btn-navy' : 'btn-ghost');
+      b.className = 'btn ' + (a.kind === 'primary' ? 'btn-primary' : a.kind === 'danger' ? 'btn-danger' : a.kind === 'navy' ? 'btn-navy' : 'btn-ghost') + (a.align === 'left' ? ' align-left' : '');
       b.textContent = a.label;
       b.addEventListener('click', async function () {
         if (a.before) { const ok = await a.before(); if (ok === false) return; }
@@ -641,27 +643,144 @@
     };
   }
 
-  // 사용자가 보낸 기본 양식 그대로 — 수업 날짜(M/D 요일)·진도 값·테스트 요일만 바뀐다
-  function buildHwTemplate(date, p) {
+  // v1.0.9: 숙제 기본 양식 편집 — 기본 양식은 DEFAULT_HW_TEMPLATE(안이솔 님 원문 14줄 그대로),
+  // 선생님이 [양식 편집]에서 고쳐 저장한 값은 state.settings.hwTemplate 에 저장한다.
+  // 비어 있거나 없으면 항상 기본 양식을 쓴다.
+  const DEFAULT_HW_TEMPLATE = [
+    '<{날짜} {요일} 숙제>',
+    '1. 워드마스터 단어 day{단어DAY}외우기',
+    ' 1) 영어 듣고 영, 뜻 2번씩 적기',
+    '',
+    '2. 리딩S{리딩S}',
+    '1) 어려운 문장 2개 이상 골라서 영,뜻 쓰기',
+    '2) 단어 모르는 것 5개 이상 골라서 영뜻 2번씩 쓰고 외우기',
+    '3) 본문 소리내어 읽기 2번 연습하기',
+    '',
+    '3. 문법',
+    '1) 본책 p.{문법페이지} 풀기',
+    '[{테스트요일} 테스트]',
+    '1. 단어 DAY{단어DAY} 영어 듣고 영,뜻 적기',
+    '2. 리딩 S{리딩S} 해석 5문장, 단어 뜻 쓰기'
+  ].join('\n');
+  const HW_TEMPLATE_VARS = ['{날짜}', '{요일}', '{단어DAY}', '{리딩S}', '{문법페이지}', '{테스트요일}'];
+  const HW_TEMPLATE_RE = /\{(날짜|요일|단어DAY|리딩S|문법페이지|테스트요일)\}/g;
+
+  function getHwTemplate() {
+    const t = D.state && D.state.settings && D.state.settings.hwTemplate;
+    return (typeof t === 'string' && t.trim()) ? t : DEFAULT_HW_TEMPLATE;
+  }
+
+  function hwVarMap(date, p) {
     const d = U.parseDate(date);
-    const md = (d.getMonth() + 1) + '/' + d.getDate();
-    const lines = [
-      '<' + md + ' ' + U.WEEK_FULL[d.getDay()] + ' 숙제>',
-      '1. 워드마스터 단어 day' + p.wordDay + '외우기',
-      ' 1) 영어 듣고 영, 뜻 2번씩 적기',
-      '',
-      '2. 리딩S' + p.readingS,
-      '1) 어려운 문장 2개 이상 골라서 영,뜻 쓰기',
-      '2) 단어 모르는 것 5개 이상 골라서 영뜻 2번씩 쓰고 외우기',
-      '3) 본문 소리내어 읽기 2번 연습하기',
-      '',
-      '3. 문법',
-      '1) 본책 p.' + p.grammarPages + ' 풀기',
-      '[' + p.testDay + ' 테스트]',
-      '1. 단어 DAY' + p.wordDay + ' 영어 듣고 영,뜻 적기',
-      '2. 리딩 S' + p.readingS + ' 해석 5문장, 단어 뜻 쓰기'
-    ];
-    return lines.join('\n');
+    return {
+      '날짜': (d.getMonth() + 1) + '/' + d.getDate(),
+      '요일': U.WEEK_FULL[d.getDay()],
+      '단어DAY': p && p.wordDay != null ? String(p.wordDay) : '',
+      '리딩S': p && p.readingS != null ? String(p.readingS) : '',
+      '문법페이지': p && p.grammarPages != null ? String(p.grammarPages) : '',
+      '테스트요일': p && p.testDay != null ? String(p.testDay) : ''
+    };
+  }
+
+  function fillHwTemplate(tpl, vars) {
+    return String(tpl == null ? '' : tpl).replace(HW_TEMPLATE_RE, function (_m, k) {
+      return vars && vars[k] != null ? String(vars[k]) : '';
+    });
+  }
+
+  // 수업 날짜(M/D 요일)·진도 값·테스트 요일만 바뀐다 — 양식은 저장된 hwTemplate(없으면 기본 양식)
+  function buildHwTemplate(date, p) {
+    return fillHwTemplate(getHwTemplate(), hwVarMap(date, p));
+  }
+
+  // 미리보기용 진도 값: 화면에 입력된 값, 비어 있으면 예시 값(11 · 1 · 21-23 · 금요일)
+  function hwPreviewVars() {
+    function val(field) { const el = document.querySelector('[data-field="' + field + '"]'); return el ? String(el.value || '').trim() : ''; }
+    return {
+      wordDay: normHwProg(val('lesson.hwWordDay'), /^day\s*/i) || '11',
+      readingS: normHwProg(val('lesson.hwReadingS'), /^s\s*(?=\d)/i) || '1',
+      grammarPages: normHwProg(val('lesson.hwGrammarPages'), /^p\.?\s*/i) || '21-23',
+      testDay: val('lesson.hwTestDay') || '금요일'
+    };
+  }
+
+  function insertHwChip(ta, text) {
+    if (!ta) return;
+    const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+    const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start;
+    ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+    const pos = start + text.length;
+    try { ta.focus(); ta.setSelectionRange(pos, pos); } catch (_) {}
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function openHwTemplateEditor() {
+    const date = CC.ui.inputDate || U.todayStr();
+    const chips = HW_TEMPLATE_VARS.map(function (v) {
+      return '<button type="button" class="hw-tpl-chip" data-hw-chip="' + U.esc(v) + '">' + U.esc(v) + '</button>';
+    }).join('');
+    const html = '<div class="hw-tpl-editor">'
+      + '<p class="hw-tpl-guide">원하는 문구로 고쳐 저장하세요. 아래 버튼을 누르면 현재 커서 위치에 바뀌는 칸이 들어가요.</p>'
+      + '<div class="hw-tpl-chips" role="group" aria-label="바뀌는 칸">' + chips + '</div>'
+      + '<textarea id="hwTplInput" class="hw-tpl-textarea" rows="14" spellcheck="false" aria-label="숙제 기본 양식">' + U.esc(getHwTemplate()) + '</textarea>'
+      + '<div class="hw-tpl-preview-head">미리보기<span>지금 진도 값으로 바뀐 모습</span></div>'
+      + '<div id="hwTplPreview" class="hw-tpl-preview" aria-live="polite"></div>'
+      + '</div>';
+
+    let savedText = null;
+    openModal({
+      title: '숙제 기본 양식 편집',
+      html: html,
+      wide: true,
+      actions: [
+        { label: '기본값으로 되돌리기', kind: 'ghost', align: 'left', before: function () {
+            const ta = document.getElementById('hwTplInput');
+            if (ta) ta.value = DEFAULT_HW_TEMPLATE;
+            updatePreview();
+            toast('기본 숙제 양식으로 되돌렸어요. [저장]을 누르면 적용돼요.', 'info');
+            return false;
+          } },
+        { label: '취소', kind: 'ghost' },
+        { label: '저장', kind: 'primary', before: function () {
+            const ta = document.getElementById('hwTplInput');
+            const v = String(ta ? ta.value : '').replace(/\r\n/g, '\n');
+            if (!v.trim()) {
+              toast('양식을 비울 수 없어요. 기본 양식으로 되돌리려면 [기본값으로 되돌리기]를 눌러 주세요.', 'warn');
+              return false;
+            }
+            savedText = v;
+            return true;
+          }, onClick: function () {
+            const st = D.state;
+            st.settings.hwTemplate = (savedText.trim() === DEFAULT_HW_TEMPLATE.trim()) ? '' : savedText;
+            touch(); render();
+            toast('기본 숙제 양식을 저장했어요.', 'ok');
+          } }
+      ]
+    });
+
+    const ta = document.getElementById('hwTplInput');
+    const prev = document.getElementById('hwTplPreview');
+    function updatePreview() {
+      if (!prev) return;
+      const text = fillHwTemplate(ta ? ta.value : '', hwVarMap(date, hwPreviewVars()));
+      prev.textContent = text || '(내용이 비어 있어요)';
+    }
+    if (ta) ta.addEventListener('input', updatePreview);
+    Array.prototype.forEach.call(document.querySelectorAll('#mBody [data-hw-chip]'), function (btn) {
+      btn.addEventListener('click', function () {
+        insertHwChip(ta, btn.getAttribute('data-hw-chip'));
+        updatePreview();
+      });
+    });
+    updatePreview();
+    // 열리자마자 입력칸 끝에 커서를 둬서 칩을 누르면 이어서 들어가게
+    setTimeout(function () {
+      const t = document.getElementById('hwTplInput');
+      if (t && document.activeElement === t) {
+        try { t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = t.scrollHeight; } catch (_) {}
+      }
+    }, 90);
   }
 
   async function applyHwTemplate() {
@@ -772,7 +891,7 @@
       + '<label class="field sm"><span>테스트 요일</span><select data-change="lesson.hwTestDay" data-field="lesson.hwTestDay" data-cid="' + cid + '" data-date="' + date + '">'
       + HW_DAYS.map(function (d) { return '<option value="' + d + '"' + (d === hwTestDay ? ' selected' : '') + '>' + d + '</option>'; }).join('')
       + '</select></label>'
-      + '<div class="hw-quick-actions"><button type="button" class="btn btn-primary btn-sm" data-act="hw-apply">기본 양식 적용</button><button type="button" class="btn btn-outline btn-sm" data-act="hw-copy">숙제만 복사</button></div>'
+      + '<div class="hw-quick-actions"><button type="button" class="btn btn-primary btn-sm" data-act="hw-apply">기본 양식 적용</button><button type="button" class="btn btn-outline btn-sm" data-act="hw-copy">숙제만 복사</button><button type="button" class="btn btn-ghost btn-sm" data-act="hw-template-edit">양식 편집</button></div>'
       + '</div>'
       + '<textarea class="hw-textarea" data-field="lesson.homework" data-cid="' + cid + '" data-date="' + date + '" rows="7" spellcheck="false" aria-label="다음 숙제 안내 (공통)" placeholder="예: 워크북 p.24~25 풀기, 단어 Day 12 30개 암기 (여러 줄로 써도 돼요)">' + U.esc(les.homework || '') + '</textarea>'
       + '<div class="hw-hint">줄바꿈 그대로 저장돼요 · 만든 뒤 여기서 직접 고쳐도 돼요 · 위 <b>테스트</b> 칸(단어·리딩·문법)에 이름을 적은 테스트만 기록되고, 비워 둔 칸은 기록·리포트에 안 들어가요.</div>'
@@ -1551,7 +1670,8 @@
       + '<div class="set-grid">'
       + '<label class="field"><span>학원 이름</span><input type="text" data-field="settings.academyName" value="' + U.esc(set.academyName || '') + '" placeholder="예: 프라우드 2관학원"></label>'
       + '<label class="field"><span>선생님 이름</span><input type="text" data-field="settings.teacherName" value="' + U.esc(set.teacherName || '') + '" placeholder="예: 박건민"></label>'
-      + '</div></section>';
+      + '</div>'
+      + '<div class="set-row"><span class="hint">다음 숙제 안내의 <b>기본 양식</b>을 고쳐 저장해 둘 수 있어요.</span><button type="button" class="btn btn-outline btn-sm" data-act="hw-template-edit">양식 편집</button></div></section>';
 
     // PIN
     h += '<section class="card set-card"><div class="card-head"><h3>PIN 잠금</h3><span class="pill sage">기본 PIN 0419 · 숫자 4~8자리</span></div>'
@@ -1689,6 +1809,7 @@
       case 'close-lesson': closeLesson(); return;
       case 'hw-apply': await applyHwTemplate(); return;
       case 'hw-copy': await copyHwText(); return;
+      case 'hw-template-edit': openHwTemplateEditor(); return;
 
       // --- 문법 시험
       case 'g-prev': ui.grammarMonth = U.addMonths(ui.grammarMonth, -1); render(); return;
