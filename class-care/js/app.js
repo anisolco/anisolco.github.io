@@ -474,7 +474,12 @@
         h += '<div class="card cls-card">'
           + '<div class="cls-top"><div><div class="cls-name">' + U.esc(cls.name) + (cls.isSample ? ' <span class="chip-sample">예시</span>' : '') + '</div><div class="cls-meta">' + U.esc(U.daysLabel(cls.days)) + ' · ' + U.esc(cls.time || '시간 미정') + ' · 학생 ' + stu.length + '명 · 기준 ' + D.passScore(cls) + '점</div></div>'
           + '<span class="pill ' + (closed ? 'sage' : 'neutral') + '">' + (closed ? '수업 마감 ✓' : '입력 전') + '</span></div>'
-          + '<div class="cls-topic">' + (les && (les.topic || '').trim() ? '<span class="cls-topic-label">오늘 진도</span> ' + U.esc(les.topic) : '<span class="muted">아직 오늘 진도를 입력하지 않았어요.</span>') + '</div>'
+          + '<div class="cls-topic">' + (function () {
+            const tp = les ? String(les.topic || '').trim() : '';
+            const pf = les ? [['리딩', les.progressReading], ['문법', les.progressGrammar], ['영작', les.progressWriting]].filter(function (p) { return String(p[1] || '').trim(); }).map(function (p) { return p[0] + ' ' + String(p[1]).trim(); }).join(' · ') : '';
+            const txt = tp || pf;
+            return txt ? '<span class="cls-topic-label">오늘 진도</span> ' + U.esc(txt) : '<span class="muted">아직 오늘 진도를 입력하지 않았어요.</span>';
+          })() + '</div>'
           + '<div class="cls-stats">' + stats.chips + '</div>'
           + '<div class="cls-actions"><button type="button" class="btn btn-primary btn-sm" data-act="view-input-for" data-cid="' + cls.id + '">수업 입력</button><button type="button" class="btn btn-outline btn-sm" data-act="view-report-for" data-cid="' + cls.id + '">리포트</button></div>'
           + '</div>';
@@ -727,14 +732,13 @@
     const hwTestDay = les.hwTestDay || defaultHwTestDay(date, cls);
     const HW_DAYS = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
     h += '<div class="progress-group">'
-      + '<div class="progress-group-head">'
+      + '<div class="progress-row">'
       + '<span class="progress-group-title">오늘 진도</span>'
-      + '<label class="field progress-topic"><span>한 줄 요약 <em>(선택)</em></span><input type="text" data-field="lesson.topic" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.topic || '') + '" placeholder="예: Unit 7. 관계대명사 who/which 정리"></label>'
-      + '</div>'
-      + '<div class="progress-sub-grid">'
+      + '<div class="progress-fields">'
       + '<label class="field"><span>리딩</span><input type="text" data-field="lesson.progressReading" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressReading || '') + '" placeholder="예: S1 본문 해석" autocomplete="off"></label>'
       + '<label class="field"><span>문법</span><input type="text" data-field="lesson.progressGrammar" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressGrammar || '') + '" placeholder="예: Unit 7. 관계대명사 who/which" autocomplete="off"></label>'
       + '<label class="field"><span>영작</span><input type="text" data-field="lesson.progressWriting" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressWriting || '') + '" placeholder="예: 관계대명사 문장 5개" autocomplete="off"></label>'
+      + '</div>'
       + '</div>'
       + '</div>'
       + '<div class="test-name-block">'

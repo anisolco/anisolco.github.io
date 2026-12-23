@@ -102,7 +102,7 @@
     hasRecord: function (r) {
       return !!(r && (r.status || r.hw || U.isScore(r.word) || U.isScore(r.reading) || (r.comment || '').trim()));
     },
-    hasLesson: function (l) { return !!(l && ((l.topic || '').trim() || (l.homework || '').trim())); },
+    hasLesson: function (l) { return !!(l && ((l.topic || '').trim() || (l.homework || '').trim() || ['progressReading', 'progressGrammar', 'progressWriting'].some(function (k) { return String(l[k] || '').trim(); }))); },
 
     verdict: function (score, pass) {
       if (!U.isScore(score)) return '';

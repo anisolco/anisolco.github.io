@@ -281,16 +281,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .field.inline { flex-direction: row; align-items: center; gap: 8px; }
 .field.grow { flex: 1; min-width: 220px; }
 .lesson-grid { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 12px; }
-/* 오늘 진도 하위 그룹(리딩·문법·영작) + 별도 테스트 이름 영역 */
+/* 오늘 진도 한 줄(제목 + 리딩·문법·영작 3칸) + 별도 테스트 이름 영역 */
 .progress-group { padding: 11px 13px 12px; background: var(--sage-lighter); border: 1px solid var(--line-2); border-radius: 12px; }
-.progress-group-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 9px; }
+.progress-row { display: flex; align-items: flex-end; gap: 14px; }
 .progress-group-title { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13px; font-weight: 800; color: var(--sage-deep); letter-spacing: -.01em; line-height: 38px; }
 .progress-group-title::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: var(--sage-dark); }
-.progress-topic { flex: 1; min-width: 220px; }
-.progress-topic input, .progress-sub-grid input, .test-name-grid input { width: 100%; }
-.progress-sub-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 9px; border-top: 1px dashed #d3dfd3; }
-.progress-sub-grid .field > span { font-size: 11.5px; font-weight: 700; color: var(--sage-deep); }
-.progress-sub-grid .field > span::before { content: '↳ '; color: var(--muted-2); font-weight: 500; }
+.progress-fields { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.progress-fields input, .test-name-grid input { width: 100%; }
+.progress-fields .field > span { font-size: 11.5px; font-weight: 700; color: var(--sage-deep); }
 .test-name-block { margin-top: 11px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .test-name-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .test-name-title { font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -606,10 +604,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 }
 @media (max-width: 620px) {
   .lesson-grid { grid-template-columns: 1fr; }
-  .progress-group-head { align-items: stretch; gap: 6px; }
+  .progress-row { flex-direction: column; align-items: stretch; gap: 6px; }
   .progress-group-title { line-height: 1.4; }
-  .progress-topic { min-width: 0; }
-  .progress-sub-grid { grid-template-columns: 1fr; }
+  .progress-fields { grid-template-columns: 1fr; }
   .test-name-grid { grid-template-columns: 1fr; }
   .hw-quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hw-quick-actions { grid-column: 1 / -1; }
