@@ -1,6 +1,7 @@
 /* 수업관리 (Class Care) — 화면 · 동작
- * PIN 잠금 → 오늘의 T → 수업 입력(단어·리딩·문법 테스트, 빈칸 자동 100점) → 문법 시험 → 재시·보강
+ * PIN 잠금 → 오늘의 T → 수업 입력(단어·리딩·문법 테스트, 빈칸 자동 100점) → 재시·보강
  * → 학부모 리포트(일일·월간, 카톡 문구+학부모 전용 링크) → 반·학생 관리 → 설정
+ * (v1.0.10: 별도 '문법 시험' 메뉴 제거 — 문법 점수는 수업 입력의 테스트 칸에 기록)
  */
 (function () {
   const CC = window.CC;
@@ -15,7 +16,6 @@
   CC.ui = {
     view: 'today', dashDate: U.todayStr(),
     inputDate: U.todayStr(), inputClassId: null,
-    grammarMonth: U.todayMonth(), grammarClassId: null,
     retestTab: 'retest',
     reportTab: 'monthly', reportDate: U.todayStr(), reportClassId: '', reportUnsentOnly: false,
     monthReport: U.todayMonth(), monthClassId: '', monthStudentId: '',
@@ -158,7 +158,8 @@
     lastActivity = Date.now();
     hideLock();
     $('#app').hidden = false;
-    CC.ui.view = 'today';
+    CC.ui.view = CC.bootView || 'today';
+    CC.bootView = null;
     ensureUiDefaults(true);
     render();
     S.startPolling();
@@ -293,15 +294,16 @@
     const has = function (id) { return !!(id && st.classes.some(function (c) { return c.id === id; })); };
     if (reset) {
       CC.ui.dashDate = today; CC.ui.inputDate = today; CC.ui.reportDate = today;
-      CC.ui.grammarMonth = U.todayMonth(); CC.ui.monthReport = U.todayMonth();
+      CC.ui.monthReport = U.todayMonth();
       CC.ui.reportClassId = ''; CC.ui.monthClassId = ''; CC.ui.monthStudentId = '';
       CC.ui.manageForm = null; CC.ui.reportUnsentOnly = false; CC.ui.retestTab = 'retest'; CC.ui.reportTab = 'monthly';
     }
+    // v1.0.10: 없어진 '문법 시험' 화면을 가리키면 수업 입력으로 보낸다
+    if (CC.ui.view === 'grammar') CC.ui.view = 'input';
     if (!has(CC.ui.inputClassId)) {
       const t = st.classes.find(function (c) { return (c.days || []).indexOf(U.dow(CC.ui.inputDate)) >= 0; });
       CC.ui.inputClassId = t ? t.id : (st.classes[0] ? st.classes[0].id : null);
     }
-    if (!has(CC.ui.grammarClassId)) CC.ui.grammarClassId = st.classes[0] ? st.classes[0].id : null;
     if (!has(CC.ui.manageClassId)) CC.ui.manageClassId = st.classes[0] ? st.classes[0].id : null;
     if (CC.ui.reportClassId && !has(CC.ui.reportClassId)) CC.ui.reportClassId = '';
     if (CC.ui.monthClassId && !has(CC.ui.monthClassId)) CC.ui.monthClassId = '';
@@ -312,15 +314,15 @@
   const NAV = [
     { id: 'today', label: '오늘의 T', icon: 'sun' },
     { id: 'input', label: '수업 입력', icon: 'edit' },
-    { id: 'grammar', label: '문법 시험', icon: 'spell' },
     { id: 'retest', label: '재시 · 보강', icon: 'repeat' },
     { id: 'report', label: '학부모 리포트', icon: 'chat' },
     { id: 'manage', label: '반 · 학생 관리', icon: 'users' },
     { id: 'settings', label: '설정', icon: 'gear' }
   ];
-  const VIEW_TITLES = { today: '오늘의 T', input: '수업 입력', grammar: '문법 시험', retest: '재시 · 보강', report: '학부모 리포트', manage: '반 · 학생 관리', settings: '설정' };
+  const VIEW_TITLES = { today: '오늘의 T', input: '수업 입력', retest: '재시 · 보강', report: '학부모 리포트', manage: '반 · 학생 관리', settings: '설정' };
 
   function setView(view) {
+    if (view === 'grammar') view = 'input'; // v1.0.10: 문법 시험 메뉴 제거 → 수업 입력으로
     CC.ui.view = view;
     CC.ui._resetScroll = true;
     render();
@@ -367,7 +369,6 @@
     switch (CC.ui.view) {
       case 'today': html = viewToday(); break;
       case 'input': html = viewInput(); break;
-      case 'grammar': html = viewGrammar(); break;
       case 'retest': html = viewRetest(); break;
       case 'report': html = viewReport(); break;
       case 'manage': html = viewManage(); break;
@@ -1012,64 +1013,6 @@
   }
 
   // ============================================================
-  // ②-b 문법 시험 (월 최대 4회)
-  // ============================================================
-  function grammarSummaryHtml(cid, month) {
-    const stu = D.classStudents(cid);
-    const rounds = [[], [], [], []];
-    stu.forEach(function (s) {
-      const g = D.grammarOf(cid, s.id, month);
-      g.forEach(function (v, i) { if (U.isScore(v)) rounds[i].push(Number(v)); });
-    });
-    const all = rounds.reduce(function (a, b) { return a.concat(b); }, []);
-    function avg(a) { return a.length ? Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length) + '점' : '-'; }
-    let out = '';
-    for (let i = 0; i < 4; i++) out += '<span class="sum-chip"><i>' + (i + 1) + '회차 평균</i> ' + avg(rounds[i]) + '</span>';
-    out += '<span class="sum-sep"></span><span class="sum-chip"><i>전체 평균</i> ' + avg(all) + '</span>';
-    return out;
-  }
-
-  function refreshGrammarRow(cid, sid, month) {
-    const g = D.grammarOf(cid, sid, month);
-    const nums = g.filter(U.isScore).map(Number);
-    const avg = nums.length ? Math.round(nums.reduce(function (a, b) { return a + b; }, 0) / nums.length) : null;
-    const el = document.querySelector('[data-gavg="' + sid + '"]');
-    if (el) el.textContent = avg !== null ? avg + '점' : '—';
-  }
-
-  function viewGrammar() {
-    const st = D.state; const month = CC.ui.grammarMonth; const cid = CC.ui.grammarClassId; const cls = D.getClass(cid);
-    let h = '<div class="page-head"><div><h1>문법 시험</h1><p class="subline">학생별로 그 달의 문법 시험 점수(1회차~4회차, 월 최대 4회)를 기록해요. 월간 리포트에 자동으로 들어가요.</p></div></div>';
-    h += '<div class="toolbar"><div class="date-nav">'
-      + '<button type="button" class="icon-btn" data-act="g-prev" title="이전 달">‹</button>'
-      + '<input type="month" class="date-input" data-change="grammarMonth" value="' + month + '">'
-      + '<button type="button" class="icon-btn" data-act="g-next" title="다음 달">›</button>'
-      + '<button type="button" class="btn btn-outline btn-sm" data-act="g-this">이번 달</button>'
-      + '<span class="date-label">' + U.monthLabel(month) + '</span></div>'
-      + '<div class="chips">' + st.classes.map(function (c) { return '<button type="button" class="chip ' + (c.id === cid ? 'active' : '') + '" data-act="g-class" data-cid="' + c.id + '">' + U.esc(c.name) + '</button>'; }).join('') + '</div></div>';
-
-    if (!cls) return h + emptyCard('📚', '아직 반이 없어요.', '반·학생 관리에서 반을 먼저 만들어 주세요.', '<button type="button" class="btn btn-primary btn-sm" data-act="goto" data-view="manage">반 만들러 가기</button>');
-    const stu = D.classStudents(cid);
-    if (!stu.length) return h + emptyCard('👥', U.esc(cls.name) + '에 아직 학생이 없어요.', '', '<button type="button" class="btn btn-primary btn-sm" data-act="goto" data-view="manage">학생 추가하러 가기</button>');
-
-    h += '<section class="card table-card"><div class="card-head"><h3>' + U.esc(cls.name) + ' 문법 시험 <span class="count-badge">' + stu.length + '명</span></h3><span class="autosave-note">✎ 입력하면 바로 자동 저장 · <kbd>Enter</kbd>로 다음 학생</span></div>';
-    h += '<div class="table-wrap"><table class="input-table grammar-table"><thead><tr><th class="col-no">#</th><th class="col-name">학생</th><th class="col-score">1회차</th><th class="col-score">2회차</th><th class="col-score">3회차</th><th class="col-score">4회차</th><th class="col-score">평균</th></tr></thead><tbody>';
-    stu.forEach(function (s, i) {
-      const g = D.grammarOf(cid, s.id, month);
-      const nums = g.filter(U.isScore).map(Number);
-      const avg = nums.length ? Math.round(nums.reduce(function (a, b) { return a + b; }, 0) / nums.length) : null;
-      h += '<tr><td class="col-no">' + (i + 1) + '</td><td class="col-name"><div class="stu-name">' + U.esc(s.name) + (s.isSample ? ' <span class="chip-sample">예시</span>' : '') + '</div></td>';
-      for (let k = 0; k < 4; k++) {
-        h += '<td class="col-score"><input class="score-inp g-inp' + (U.isScore(g[k]) ? '' : ' blank') + '" type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-field="grammar.' + k + '" data-sid="' + s.id + '" value="' + (U.isScore(g[k]) ? U.esc(g[k]) : '') + '" placeholder="-"></td>';
-      }
-      h += '<td class="col-score"><span class="g-avg" data-gavg="' + s.id + '">' + (avg !== null ? avg + '점' : '—') + '</span></td></tr>';
-    });
-    h += '</tbody></table></div>';
-    h += '<div class="table-foot"><div class="sum-chips" id="gramSummary">' + grammarSummaryHtml(cid, month) + '</div><span class="hint">0~100점 · 빈칸은 미응시로 남아요</span></div></section>';
-    return h;
-  }
-
-  // ============================================================
   // ③ 재시 · 보강
   // ============================================================
   function viewRetest() {
@@ -1245,7 +1188,7 @@
 
   function viewReport() {
     const tab = CC.ui.reportTab === 'daily' ? 'daily' : 'monthly';
-    let h = '<div class="page-head"><div><h1>학부모 리포트</h1><p class="subline">한 달에 한 번, 그 달의 점수와 기록을 모아 보내는 <b>월간 리포트</b>가 기본이에요. 단어·리딩 점수, 문법 1~4회차, 출결·과제, 재시·보강 이력, 수업 진도가 한 번에 담겨요. 수업 당일 소식은 일일 리포트에서 보낼 수 있어요.</p></div></div>';
+    let h = '<div class="page-head"><div><h1>학부모 리포트</h1><p class="subline">한 달에 한 번, 그 달의 점수와 기록을 모아 보내는 <b>월간 리포트</b>가 기본이에요. 단어·리딩·문법 테스트 점수, 출결·과제, 재시·보강 이력, 수업 진도가 한 번에 담겨요. 수업 당일 소식은 일일 리포트에서 보낼 수 있어요.</p></div></div>';
     h += '<div class="tabs big"><button type="button" class="tab ' + (tab === 'monthly' ? 'active' : '') + '" data-act="rep-tab" data-tab="monthly">월간 리포트 <span class="tab-note">기본 · 한 달에 한 번</span></button><button type="button" class="tab ' + (tab === 'daily' ? 'active' : '') + '" data-act="rep-tab" data-tab="daily">일일 리포트 <span class="tab-note">필요할 때만</span></button></div>';
     h += tab === 'daily' ? reportDailyHtml() : reportMonthlyHtml();
     return h;
@@ -1304,7 +1247,12 @@
     h += statTile('숙제 수행률', s.hwRate, '%', '완료 ' + s.hw.done + ' · 미완 ' + s.hw.partial + ' · 미제출 ' + s.hw.missing, 'sage');
     h += statTile('단어 테스트 평균', s.word.avg, '점', s.word.count ? '응시 ' + s.word.count + '회 · 최고 ' + s.word.max + ' · 최저 ' + s.word.min : '응시 기록 없음', 'amber');
     h += statTile('리딩 테스트 평균', s.reading.avg, '점', s.reading.count ? '응시 ' + s.reading.count + '회 · 최고 ' + s.reading.max + ' · 최저 ' + s.reading.min : '응시 기록 없음', 'amber');
-    h += statTile('문법 시험 평균', s.gAvg, '점', s.grammar.map(function (v, i) { return (i + 1) + '회 ' + (U.isScore(v) ? v : '—'); }).join(' · '), 'blue');
+    const gd = s.grammarDaily || { count: 0 };
+    h += statTile('문법 테스트 평균', gd.avg, '점', gd.count ? '응시 ' + gd.count + '회 · 최고 ' + gd.max + ' · 최저 ' + gd.min : '응시 기록 없음', 'blue');
+    // 예전 월 1~4회차 문법 시험(state.grammar) 기록이 남아 있을 때만 타일을 하나 더 보인다
+    if (s.gAvg !== null && s.gAvg !== undefined) {
+      h += statTile('문법 시험 평균', s.gAvg, '점', '이전 회차 · ' + s.grammar.map(function (v, i) { return (i + 1) + '회 ' + (U.isScore(v) ? v : '—'); }).join(' · '), 'blue');
+    }
     h += '</div>';
     return h;
   }
@@ -1332,7 +1280,7 @@
       + '<div class="rep-bar-actions"><button type="button" class="btn btn-outline btn-sm" data-act="rep-copy-all" data-scope="monthly">📋 전체 문구+링크 복사</button><button type="button" class="btn btn-navy btn-sm" data-act="rep-send-all" data-scope="monthly">전체 발송 완료 처리</button></div></div>';
 
     if (!targets.length) {
-      return h + emptyCard('🗓', U.monthLabel(month) + '에는 아직 기록이 없어요.', '수업 입력·문법 시험에서 기록을 남기면 그 달의 성적 요약과 월간 리포트가 자동으로 만들어져요.',
+      return h + emptyCard('🗓', U.monthLabel(month) + '에는 아직 기록이 없어요.', '수업 입력에서 기록을 남기면 그 달의 성적 요약과 월간 리포트가 자동으로 만들어져요.',
         '<button type="button" class="btn btn-primary btn-sm" data-act="goto" data-view="input">수업 입력하러 가기</button>');
     }
 
@@ -1727,8 +1675,8 @@
       + '<li>수업 입력의 <b>테스트</b> 칸(단어·리딩·문법)에 이름을 적은 테스트만 기록돼요. 칸을 비워 두면 그 테스트는 점수표·일일 리포트·재시·자동 100점에서 빠지고, 이름을 적으면 바로 켜져요.</li>'
       + '<li>기준 점수 미만이면 <b>재시 대상</b>에 자동 등록되고, 통과할 때까지 ‘1차 70점 → 2차 85점 → 2차 통과’처럼 이력이 남아요.</li>'
       + '<li><b>결석</b>으로 표시하면 <b>보강 대기</b>에 자동 등록돼요.</li>'
-      + '<li><b>문법 시험</b>은 월 1~4회차까지 기록하면 <b>월간 리포트</b>에 자동으로 들어가요.</li>'
-      + '<li><b>학부모 리포트</b>는 한 달에 한 번 보내는 <b>월간 리포트</b>가 기본이에요. [카톡용 문구+링크 복사]를 누르면 그 달의 단어·리딩 점수 목록, 문법 1~4회차, 출결·과제, 재시·보강 이력, 수업 진도가 문구와 함께 복사되고, 링크를 받은 학부모님은 가입 없이 그 학생 리포트만 볼 수 있어요.</li>'
+      + '<li><b>문법</b> 점수는 <b>수업 입력 → 테스트 → 문법</b> 칸에 이름을 적고 입력하면 <b>월간 리포트</b>와 <b>재시</b>에 자동으로 들어가요. (별도 문법 시험 메뉴는 없어요)</li>'
+      + '<li><b>학부모 리포트</b>는 한 달에 한 번 보내는 <b>월간 리포트</b>가 기본이에요. [카톡용 문구+링크 복사]를 누르면 그 달의 단어·리딩·문법 테스트 점수 목록, 출결·과제, 재시·보강 이력, 수업 진도가 문구와 함께 복사되고, 링크를 받은 학부모님은 가입 없이 그 학생 리포트만 볼 수 있어요.</li>'
       + '</ul></section>';
 
     return h;
@@ -1810,12 +1758,6 @@
       case 'hw-apply': await applyHwTemplate(); return;
       case 'hw-copy': await copyHwText(); return;
       case 'hw-template-edit': openHwTemplateEditor(); return;
-
-      // --- 문법 시험
-      case 'g-prev': ui.grammarMonth = U.addMonths(ui.grammarMonth, -1); render(); return;
-      case 'g-next': ui.grammarMonth = U.addMonths(ui.grammarMonth, 1); render(); return;
-      case 'g-this': ui.grammarMonth = U.todayMonth(); render(); return;
-      case 'g-class': ui.grammarClassId = el.dataset.cid; render(); return;
 
       // --- 재시 · 보강
       case 'rt-tab': ui.retestTab = el.dataset.tab || 'retest'; render(); return;
@@ -1907,7 +1849,6 @@
         purgeClasses([c.id]);
         if (ui.manageClassId === c.id) ui.manageClassId = null;
         if (ui.inputClassId === c.id) ui.inputClassId = null;
-        if (ui.grammarClassId === c.id) ui.grammarClassId = null;
         if (ui.reportClassId === c.id) ui.reportClassId = '';
         if (ui.monthClassId === c.id) { ui.monthClassId = ''; ui.monthStudentId = ''; }
         touch(); ensureUiDefaults(false); render(); toast('반을 삭제했어요.', 'info'); return;
@@ -2036,26 +1977,6 @@
       touch(); return;
     }
 
-    if (field.indexOf('grammar.') === 0) {
-      const k = Number(field.split('.')[1]);
-      const sid = t.dataset.sid; const cid = CC.ui.grammarClassId, month = CC.ui.grammarMonth;
-      if (!sid || !cid) return;
-      const raw = t.value.trim();
-      if (raw === '') {
-        D.setGrammar(cid, sid, month, k, null); t.classList.add('blank'); t.classList.remove('invalid');
-        touch(); refreshGrammarRow(cid, sid, month);
-        const gs = document.getElementById('gramSummary'); if (gs) gs.innerHTML = grammarSummaryHtml(cid, month);
-        return;
-      }
-      const sc = U.toScore(raw);
-      if (sc === null) { t.classList.add('invalid'); return; }
-      t.classList.remove('invalid'); t.classList.remove('blank');
-      D.setGrammar(cid, sid, month, k, sc);
-      touch(); refreshGrammarRow(cid, sid, month);
-      const gs = document.getElementById('gramSummary'); if (gs) gs.innerHTML = grammarSummaryHtml(cid, month);
-      return;
-    }
-
     if (field.indexOf('makeup.') === 0) {
       const mk = st.makeups.find(function (m) { return m.id === t.dataset.mid; }); if (!mk) return;
       mk[field.split('.')[1]] = t.value;
@@ -2083,7 +2004,6 @@
     if (ch) {
       switch (ch) {
         case 'inputDate': CC.ui.inputDate = t.value || U.todayStr(); ensureUiDefaults(false); render(); return;
-        case 'grammarMonth': CC.ui.grammarMonth = t.value || U.todayMonth(); render(); return;
         case 'reportDate': CC.ui.reportDate = t.value || U.todayStr(); render(); return;
         case 'monthReport': CC.ui.monthReport = t.value || U.todayMonth(); render(); return;
         case 'reportUnsentOnly': CC.ui.reportUnsentOnly = t.checked; render(); return;
@@ -2164,14 +2084,6 @@
       else { t.blur(); toast('마지막 학생까지 점수를 입력했어요. 👏', 'info'); }
       return;
     }
-    if (t.classList.contains('g-inp')) {
-      e.preventDefault();
-      const inputs = $$('.g-inp[data-field="' + t.dataset.field + '"]');
-      const i = inputs.indexOf(t);
-      if (i >= 0 && i + 1 < inputs.length) { const nx = inputs[i + 1]; nx.focus(); nx.select(); }
-      else { t.blur(); toast('마지막 학생까지 입력했어요.', 'info'); }
-      return;
-    }
     if (t.classList.contains('rt-inp')) {
       e.preventDefault();
       const btn = document.querySelector('[data-act="retest-record"][data-rid="' + t.dataset.rtInput + '"]');
@@ -2239,19 +2151,6 @@
         }
       }
       const sum = document.getElementById('inputSummary'); if (sum) sum.innerHTML = inputSummaryHtml(cid, date);
-    } else if (t.classList.contains('g-inp')) {
-      const k = Number((t.dataset.field || '').split('.')[1]);
-      const sid = t.dataset.sid; const cid = CC.ui.grammarClassId, month = CC.ui.grammarMonth;
-      const raw = t.value.trim();
-      if (raw === '') { D.setGrammar(cid, sid, month, k, null); t.value = ''; t.classList.add('blank'); }
-      else {
-        const sc = U.toScore(raw);
-        if (sc === null) { const cur = D.grammarOf(cid, sid, month)[k]; t.value = U.isScore(cur) ? cur : ''; t.classList.toggle('blank', !U.isScore(cur)); toast('0~100 사이의 숫자만 넣어 주세요.', 'warn'); }
-        else { D.setGrammar(cid, sid, month, k, sc); t.value = sc; t.classList.remove('blank'); }
-      }
-      t.classList.remove('invalid');
-      touch(); refreshGrammarRow(cid, sid, month);
-      const gs = document.getElementById('gramSummary'); if (gs) gs.innerHTML = grammarSummaryHtml(cid, month);
     }
 
     if (S.pendingRemote) setTimeout(function () { if (!isEditing()) S.applyPendingRemote(); }, 80);
@@ -2388,7 +2287,11 @@
     h += tile('숙제 수행률', hw[3], '%', '완료 ' + hw[0] + ' · 미완 ' + hw[1] + ' · 미제출 ' + hw[2]);
     h += tile('단어 테스트', w[1], '점', w[0] ? '응시 ' + w[0] + '회 · 최고 ' + w[2] + ' · 최저 ' + w[3] : '응시 기록 없음');
     h += tile('리딩 테스트', r[1], '점', r[0] ? '응시 ' + r[0] + '회 · 최고 ' + r[2] + ' · 최저 ' + r[3] : '응시 기록 없음');
-    h += tile('문법 시험', s.ga, '점', g.map(function (v, i) { return (i + 1) + '회 ' + (U.isScore(v) ? v : '—'); }).join(' · '));
+    const gd = s.gd;
+    const hasLegacyG = g.some(function (v) { return U.isScore(v); });
+    if (gd) h += tile('문법 테스트', gd[1], '점', gd[0] ? '응시 ' + gd[0] + '회 · 최고 ' + gd[2] + ' · 최저 ' + gd[3] : '응시 기록 없음');
+    if (hasLegacyG) h += tile('문법 시험', s.ga, '점', g.map(function (v, i) { return (i + 1) + '회 ' + (U.isScore(v) ? v : '—'); }).join(' · '));
+    if (!gd && !hasLegacyG) h += tile('문법 테스트', null, '점', '응시 기록 없음');
     h += '</div>';
     return h;
   }
@@ -2460,6 +2363,10 @@
     $('#btnCloudCheck').addEventListener('click', onCloudCheck);
     $('#btnLockTop').addEventListener('click', function () { lock(''); });
     $('#syncPill').addEventListener('click', syncNow);
+    window.addEventListener('hashchange', function () {
+      // v1.0.10: 예전 #grammar 주소로 들어와도 수업 입력으로
+      if ((location.hash || '').replace(/^#\/?/, '') === 'grammar' && CC.session && D.state) { CC.ui.view = 'input'; render(); }
+    });
 
     const m = $('#main');
     m.addEventListener('click', onClick);
@@ -2495,6 +2402,9 @@
     const qs = new URLSearchParams(location.search);
     const rp = qs.get('report');
     if (rp) { await bootParent(rp); return; }
+    // v1.0.10: 없어진 '문법 시험' 화면으로 들어오는 예전 주소(?view=grammar / #grammar)는 수업 입력으로 보낸다
+    const wantView = qs.get('view') || (location.hash || '').replace(/^#\/?/, '');
+    if (wantView === 'grammar') CC.bootView = 'input';
     bindEvents();
     showLock('');
   }

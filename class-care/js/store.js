@@ -97,6 +97,19 @@
     readingLabel: function (l) { return ((l && l.readingName) || '').trim() || '리딩 테스트'; },
     grammarLabel: function (l) { return ((l && l.grammarName) || '').trim() || '문법 테스트'; },
     labelFor: function (l, kind) { return kind === 'word' ? S.wordLabel(l) : kind === 'reading' ? S.readingLabel(l) : S.grammarLabel(l); },
+    // v1.0.10: 오늘 진도 텍스트 — 예전 한 줄 요약(topic)과 리딩·문법·영작 3칸을 합쳐 한 줄로.
+    // 월간 리포트 '이번 달 수업 진도'와 시트 '오늘 진도' 열이 이 값을 쓴다.
+    lessonProgressText: function (l) {
+      if (!l) return '';
+      const parts = [];
+      const tp = String(l.topic || '').trim();
+      if (tp) parts.push(tp);
+      [['리딩', l.progressReading], ['문법', l.progressGrammar], ['영작', l.progressWriting]].forEach(function (p) {
+        const v = String(p[1] || '').trim();
+        if (v) parts.push(p[0] + ' ' + v);
+      });
+      return parts.join(' · ');
+    },
 
     getRecord: function (cid, sid, date) { return ((S.state && S.state.records) || {})[recKey(cid, sid, date)] || null; },
     ensureRecord: function (cid, sid, date) {
@@ -319,13 +332,19 @@
       recs.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
       const att = { present: 0, late: 0, absent: 0 };
       const hw = { done: 0, partial: 0, missing: 0 };
-      const word = [], reading = [];
+      const word = [], reading = [], grammarDaily = [];
       recs.forEach(function (r) {
         if (r.status && att[r.status] !== undefined) att[r.status]++;
         if (r.hw && hw[r.hw] !== undefined) hw[r.hw]++;
         if (r.status !== 'absent') {
           if (U.isScore(r.word)) word.push({ date: r.date, score: Number(r.word) });
           if (U.isScore(r.reading)) reading.push({ date: r.date, score: Number(r.reading) });
+          // v1.0.10: 수업별 문법 테스트(수업 입력 → 테스트 → 문법) 점수.
+          // v1.0.8 규칙대로 그 수업의 '문법' 테스트 이름을 적은 경우에만 기록으로 센다(빈 칸은 미시행).
+          const l = st.lessons[lessonKey(cls.id, r.date)] || null;
+          if (S.lessonGrammarOn(l) && U.isScore(r.grammar)) {
+            grammarDaily.push({ date: r.date, score: Number(r.grammar), name: S.grammarLabel(l) });
+          }
         }
       });
       function avg(arr) { return arr.length ? Math.round(arr.reduce(function (a, b) { return a + b.score; }, 0) / arr.length) : null; }
@@ -355,7 +374,8 @@
         const p = k.split('|');
         if (p[0] !== cls.id || (p[1] || '').indexOf(month) !== 0) return;
         const l = st.lessons[k];
-        if (l && (l.topic || '').trim()) lessons.push({ date: p[1], topic: l.topic.trim(), homework: (l.homework || '').trim() });
+        const txt = S.lessonProgressText(l);
+        if (txt) lessons.push({ date: p[1], topic: txt, homework: (l.homework || '').trim() });
       });
       lessons.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       return {
@@ -364,6 +384,7 @@
         hw: hw, hwTotal: hwTotal, hwRate: hwTotal ? Math.round((hw.done + hw.partial * 0.5) / hwTotal * 100) : null,
         word: { count: word.length, avg: avg(word), max: mm(word).max, min: mm(word).min, list: word },
         reading: { count: reading.length, avg: avg(reading), max: mm(reading).max, min: mm(reading).min, list: reading },
+        grammarDaily: { count: grammarDaily.length, avg: avg(grammarDaily), max: mm(grammarDaily).max, min: mm(grammarDaily).min, list: grammarDaily },
         grammar: grammar, gAvg: gNums.length ? Math.round(gNums.reduce(function (a, b) { return a + b; }, 0) / gNums.length) : null,
         passedRt: passedRt, openRt: openRt, mkDone: mkDone, mkPending: mkPending, lessons: lessons
       };
@@ -377,7 +398,7 @@
       classes.forEach(function (cls) {
         S.classStudents(cls.id).forEach(function (stu) {
           const stats = S.monthStats(cls, stu, month);
-          const hasGrammar = stats.grammar.some(U.isScore);
+          const hasGrammar = stats.grammar.some(U.isScore) || stats.grammarDaily.count > 0;
           if (stats.recCount > 0 || hasGrammar || stats.passedRt.length || stats.openRt.length || stats.mkDone.length || stats.mkPending.length) {
             out.push({ cls: cls, student: stu, stats: stats });
           }
@@ -427,7 +448,7 @@
           STATUS_KO[r.status] || '', HW_KO[r.hw] || '',
           U.isScore(r.word) ? Number(r.word) : '', U.isScore(r.reading) ? Number(r.reading) : '', U.isScore(r.grammar) ? Number(r.grammar) : '',
           rtTxt, mkTxt, r.comment || '',
-          (l && l.topic) || '', (l && l.homework) || '', (rep && rep.sent) ? '발송' : ''
+          S.lessonProgressText(l), (l && l.homework) || '', (rep && rep.sent) ? '발송' : ''
         ]);
       });
       return { roster: roster, log: log };

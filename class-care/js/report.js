@@ -181,13 +181,24 @@
     }
 
     lines.push('');
-    lines.push('✏️ 문법 시험');
+    const gd = stats.grammarDaily || { count: 0 };
     const gParts = [];
-    stats.grammar.forEach(function (v, i) { if (U.isScore(v)) gParts.push((i + 1) + '회차 ' + v + '점'); });
+    (stats.grammar || []).forEach(function (v, i) { if (U.isScore(v)) gParts.push((i + 1) + '회차 ' + v + '점'); });
+    // 수업별 문법 테스트(수업 입력 → 테스트 → 문법) — 단어·리딩과 같은 형식
+    if (gd.count || !gParts.length) {
+      lines.push('✏️ 문법 테스트');
+      if (gd.count) {
+        lines.push('· 평균 ' + gd.avg + '점 (응시 ' + gd.count + '회 · 최고 ' + gd.max + '점 · 최저 ' + gd.min + '점 · 통과 기준 ' + stats.pass + '점)');
+        lines.push('· ' + scoreListLine(gd.list));
+      } else {
+        lines.push('· 이번 달 응시 기록이 없어요.');
+      }
+    }
+    // 예전 월 1~4회차 문법 시험(state.grammar) 기록이 실제로 남아 있을 때만 따로 보여 준다
     if (gParts.length) {
+      lines.push('');
+      lines.push('✏️ 문법 시험' + (gd.count ? ' (이전 회차 기록)' : ''));
       lines.push('· ' + gParts.join(' · ') + (stats.gAvg !== null ? ' (' + gParts.length + '회 평균 ' + stats.gAvg + '점)' : ''));
-    } else {
-      lines.push('· 이번 달 실시한 문법 시험이 없어요.');
     }
 
     lines.push('');
@@ -227,10 +238,11 @@
     return lines.join('\n').replace(/\n{3,}/g, '\n\n');
   };
 
-  // 월간 리포트 상세(단어·리딩 날짜별 점수 목록, 문법 1~4회차, 출결·과제, 재시·보강 이력, 월 진도)
+  // 월간 리포트 상세(단어·리딩·문법 날짜별 점수 목록, 예전 문법 1~4회차, 출결·과제, 재시·보강 이력, 월 진도)
   // → 학부모 전용 링크(payload.d)와 리포트 화면이 같은 구조를 함께 쓴다.
   R.monthlyDetail = function (stats) {
     const pass = stats.pass;
+    const gd = stats.grammarDaily || { count: 0, avg: null, max: null, min: null, list: [] };
     return {
       pass: pass,
       at: { p: stats.att.present, l: stats.att.late, a: stats.att.absent, r: stats.attRate },
@@ -242,6 +254,10 @@
       reading: {
         c: stats.reading.count, avg: stats.reading.avg, max: stats.reading.max, min: stats.reading.min,
         items: (stats.reading.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass }; })
+      },
+      grammarDaily: {
+        c: gd.count, avg: gd.avg, max: gd.max, min: gd.min,
+        items: (gd.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass, n: x.name || '' }; })
       },
       grammar: stats.grammar.map(function (v) { return U.isScore(v) ? Number(v) : null; }),
       gAvg: stats.gAvg,
@@ -270,7 +286,8 @@
       if (!obj || !obj.c) return h + '<div class="mb-none">이번 달 응시 기록이 없어요.</div></div>';
       h += '<div class="mb-chips">';
       obj.items.forEach(function (x) {
-        h += '<span class="mb-chip ' + (x.ok ? 'pass' : 'fail') + '" title="' + U.esc(U.fmtDateKo(x.d, true)) + '"><i>' + mdOnly(x.d) + '</i> ' + x.s + '</span>';
+        const tip = U.fmtDateKo(x.d, true) + (x.n ? ' · ' + x.n : '');
+        h += '<span class="mb-chip ' + (x.ok ? 'pass' : 'fail') + '" title="' + U.esc(tip) + '"><i>' + mdOnly(x.d) + '</i> ' + x.s + '</span>';
       });
       h += '</div></div>';
       return h;
@@ -280,14 +297,19 @@
     h += scoreBlock('리딩 테스트', d.reading);
 
     h += '<div class="mb-row">';
-    // 문법 1~4회차
-    h += '<div class="mb-block"><div class="mb-head"><b>문법 시험</b>' + (d.gAvg !== null && d.gAvg !== undefined ? '<span class="mb-sum">평균 ' + d.gAvg + '점</span>' : '') + '</div><div class="mb-chips">';
-    (d.grammar || []).forEach(function (v, i) {
-      h += (v === null || v === undefined)
-        ? '<span class="mb-chip none"><i>' + (i + 1) + '회</i> —</span>'
-        : '<span class="mb-chip round"><i>' + (i + 1) + '회</i> ' + v + '점</span>';
-    });
-    h += '</div></div>';
+    // 문법: 수업별 문법 테스트(단어·리딩과 같은 날짜별 칩). 예전 링크(payload.d.grammarDaily 없음)는 예전 회차만 보인다.
+    const hasLegacyGrammar = !!(d.grammar && d.grammar.some(function (v) { return v !== null && v !== undefined; }));
+    const hasDailyBlock = d.grammarDaily !== undefined || !hasLegacyGrammar;
+    if (hasDailyBlock) h += scoreBlock('문법 테스트', d.grammarDaily);
+    if (hasLegacyGrammar) {
+      h += '<div class="mb-block"><div class="mb-head"><b>문법 시험' + (hasDailyBlock ? ' <small>(이전 회차 기록)</small>' : '') + '</b>' + (d.gAvg !== null && d.gAvg !== undefined ? '<span class="mb-sum">평균 ' + d.gAvg + '점</span>' : '') + '</div><div class="mb-chips">';
+      (d.grammar || []).forEach(function (v, i) {
+        h += (v === null || v === undefined)
+          ? '<span class="mb-chip none"><i>' + (i + 1) + '회</i> —</span>'
+          : '<span class="mb-chip round"><i>' + (i + 1) + '회</i> ' + v + '점</span>';
+      });
+      h += '</div></div>';
+    }
     // 출결·과제
     h += '<div class="mb-block"><div class="mb-head"><b>출결 · 과제</b></div><div class="mb-lines">'
       + '<span>출석 ' + d.at.p + ' · 지각 ' + d.at.l + ' · 결석 ' + d.at.a + (d.at.r !== null && d.at.r !== undefined ? ' <b>(출석률 ' + d.at.r + '%)</b>' : '') + '</span>'
@@ -346,6 +368,7 @@
         hw: [stats.hw.done, stats.hw.partial, stats.hw.missing, stats.hwRate],
         w: [stats.word.count, stats.word.avg, stats.word.max, stats.word.min],
         r: [stats.reading.count, stats.reading.avg, stats.reading.max, stats.reading.min],
+        gd: [stats.grammarDaily.count, stats.grammarDaily.avg, stats.grammarDaily.max, stats.grammarDaily.min],
         g: stats.grammar.map(function (v) { return U.isScore(v) ? Number(v) : null; }),
         ga: stats.gAvg,
         pr: stats.passedRt.length, or: stats.openRt.length, md: stats.mkDone.length, mp: stats.mkPending.length
