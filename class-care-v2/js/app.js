@@ -1174,8 +1174,20 @@
     return h;
   }
 
-  function monthlyDetails(s) {
-    return R.monthlyDetailHtml(R.monthlyDetail(s));
+  // v2.0.1: 월간 성적표 시트(3단 표 + 학부모님 사인) → 그 아래 요약 타일 → 상세 블록 순서
+  function monthlyCtx(t) {
+    const set = (D.state && D.state.settings) || {};
+    return {
+      n: t.student.name, cn: t.cls.name, m: CC.ui.monthReport,
+      tn: String(set.teacherName || '').trim(), ac: String(set.academyName || '').trim()
+    };
+  }
+  function monthlySheet(t) {
+    const ctx = monthlyCtx(t);
+    return R.monthlySheetHtml(R.monthlyDetail(t.stats, ctx), ctx);
+  }
+  function monthlyBody(t) {
+    return R.monthlyBodyHtml(R.monthlyDetail(t.stats));
   }
 
   function reportMonthlyHtml() {
@@ -1209,7 +1221,7 @@
       const text = (rep.customText !== undefined && rep.customText !== null) ? rep.customText : autoText;
       h += '<div class="card rep-card mrep-card" data-rkey="' + mkey + '"><div class="rep-head"><div class="rep-who"><b>' + U.esc(t.student.name) + '</b><span class="chip-class">' + U.esc(t.cls.name) + '</span><span class="pill neutral">' + U.monthLabel(month) + '</span></div>'
         + '<label class="sent-check ' + (sent ? 'on' : '') + '"><input type="checkbox" data-change="report-sent" data-key="' + mkey + '" ' + (sent ? 'checked' : '') + '><span>' + (sent ? '발송 완료 ✓' + (rep.sentAt ? ' <em>' + U.fmtTimeHM(rep.sentAt) + '</em>' : '') : '발송 완료로 표시') + '</span></label></div>'
-        + monthlyTiles(t.stats) + monthlyDetails(t.stats)
+        + monthlySheet(t) + monthlyTiles(t.stats) + monthlyBody(t)
         + '<textarea class="rep-text" data-field="report-text" data-rkey="' + mkey + '" spellcheck="false">' + U.esc(text) + '</textarea>'
         + '<div class="rep-foot"><button type="button" class="btn btn-primary btn-sm" data-act="rep-copy-link" data-rkey="' + mkey + '">💬 카톡용 문구+링크 복사</button>'
         + '<button type="button" class="btn btn-outline btn-sm" data-act="rep-share" data-rkey="' + mkey + '">📤 카카오톡 공유</button>'
@@ -2384,10 +2396,14 @@
     h += '<header class="p-top"><div class="p-brand"><div class="brand-mark lg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 6.5"/></svg></div><div><div class="p-brand-name">수업관리</div><div class="p-brand-sub">' + U.esc(p.ac || '학부모 리포트') + '</div></div></div><button type="button" class="btn btn-outline btn-sm" id="btnPrint">🖨 인쇄 · PDF 저장</button></header>';
     h += '<main class="p-card"><div class="p-hero"><span class="p-pill">' + (isM ? '월간 성적 리포트' : '오늘의 수업 안내') + '</span><h1>' + U.esc(p.n) + ' 학부모님께</h1><div class="p-meta">' + U.esc(p.cn || '') + (isM ? ' · ' + U.monthLabel(p.m) : ' · ' + U.fmtDateKo(p.d, true)) + '</div></div>';
     if (isM) {
-      h += parentTiles(p.s);
       if (p.d) {
+        // v2.0.1: 성적표 시트가 맨 위, 그 아래 요약 타일과 상세 기록
+        h += R.monthlySheetHtml(p.d, { n: p.n, cn: p.cn, m: p.m, tn: p.tn, ac: p.ac });
         h += '<div class="p-sec-title">📊 한 달 기록 자세히</div>';
-        h += R.monthlyDetailHtml(p.d);
+        h += parentTiles(p.s);
+        h += R.monthlyBodyHtml(p.d);
+      } else {
+        h += parentTiles(p.s);
       }
     }
     h += '<div class="p-text">' + U.esc(p.text) + '</div>';

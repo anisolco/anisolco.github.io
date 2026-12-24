@@ -240,24 +240,29 @@
 
   // 월간 리포트 상세(단어·리딩·문법 날짜별 점수 목록, 예전 문법 1~4회차, 출결·과제, 재시·보강 이력, 월 진도)
   // → 학부모 전용 링크(payload.d)와 리포트 화면이 같은 구조를 함께 쓴다.
-  R.monthlyDetail = function (stats) {
+  // meta: { n: 학생명, cn: 반 이름, m: 'YYYY-MM', tn: 담당 선생님, ac: 학원명 } — 성적표 머리글
+  R.monthlyDetail = function (stats, meta) {
     const pass = stats.pass;
     const gd = stats.grammarDaily || { count: 0, avg: null, max: null, min: null, list: [] };
-    return {
+    function item(x, name) {
+      // v2.0.1: n(시험범위) · rt(재시 결과) — 예전 데이터에는 없으므로 빈 문자열로 채운다
+      return { d: x.date, s: x.score, ok: Number(x.score) >= pass, n: x.n || name || '', rt: x.rt || '' };
+    }
+    const out = {
       pass: pass,
       at: { p: stats.att.present, l: stats.att.late, a: stats.att.absent, r: stats.attRate },
       hw: { d: stats.hw.done, p: stats.hw.partial, m: stats.hw.missing, r: stats.hwRate },
       word: {
         c: stats.word.count, avg: stats.word.avg, max: stats.word.max, min: stats.word.min,
-        items: (stats.word.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass }; })
+        items: (stats.word.list || []).map(function (x) { return item(x); })
       },
       reading: {
         c: stats.reading.count, avg: stats.reading.avg, max: stats.reading.max, min: stats.reading.min,
-        items: (stats.reading.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass }; })
+        items: (stats.reading.list || []).map(function (x) { return item(x); })
       },
       grammarDaily: {
         c: gd.count, avg: gd.avg, max: gd.max, min: gd.min,
-        items: (gd.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass, n: x.name || '' }; })
+        items: (gd.list || []).map(function (x) { return item(x, x.name || ''); })
       },
       grammar: stats.grammar.map(function (v) { return U.isScore(v) ? Number(v) : null; }),
       gAvg: stats.gAvg,
@@ -273,36 +278,81 @@
       mkPending: stats.mkPending.map(function (m) { return { a: m.absentDate, s: m.scheduledAt || '', m: m.method || '' }; }),
       lessons: stats.lessons.map(function (l) { return { d: l.date, t: l.topic }; })
     };
+    if (meta) out.h = { n: meta.n || '', cn: meta.cn || '', m: meta.m || '', tn: meta.tn || '', ac: meta.ac || '' };
+    return out;
   };
 
-  // 월간 상세를 화면용 HTML로 (교사 리포트 카드 · 학부모 전용 링크 공용)
-  R.monthlyDetailHtml = function (d) {
-    if (!d) return '';
-    function mdOnly(date) { return U.fmtShort(date).split(' ')[0]; }
-    function scoreBlock(title, obj) {
-      let h = '<div class="mb-block"><div class="mb-head"><b>' + title + '</b>';
-      if (obj && obj.c) h += '<span class="mb-sum">평균 ' + obj.avg + '점 · 응시 ' + obj.c + '회 · 최고 ' + obj.max + ' · 최저 ' + obj.min + '</span>';
-      h += '</div>';
-      if (!obj || !obj.c) return h + '<div class="mb-none">이번 달 응시 기록이 없어요.</div></div>';
-      h += '<div class="mb-chips">';
-      obj.items.forEach(function (x) {
-        const tip = U.fmtDateKo(x.d, true) + (x.n ? ' · ' + x.n : '');
-        h += '<span class="mb-chip ' + (x.ok ? 'pass' : 'fail') + '" title="' + U.esc(tip) + '"><i>' + mdOnly(x.d) + '</i> ' + x.s + '</span>';
-      });
-      h += '</div></div>';
-      return h;
+  // v2.0.1: 성적표 시트 — 사용자가 보낸 사진 양식 그대로
+  //   머리글(성적표 · 학생이름 · 담당선생님) + 3단 표(■단어 날짜/DAY/점수, ■리딩 날짜/시험범위/점수, ■문법 날짜/시험범위/점수)
+  //   각 칸은 '점수' 와 '재시' 두 줄. 문법 표 아래 <학부모님 사인> 서명란.
+  //   예전 링크(payload.d)에는 n · rt · h 가 없을 수 있으므로 모두 빈 값으로 버틴다.
+  R.monthlySheetHtml = function (d, ctx) {
+    d = d || {}; ctx = ctx || {};
+    const hdr = Object.assign({}, ctx, d.h || {});
+    const pass = (d.pass !== undefined && d.pass !== null) ? Number(d.pass) : 80;
+    const MIN_ROWS = 7;
+    const wItems = (d.word && d.word.items) || [];
+    const rItems = (d.reading && d.reading.items) || [];
+    const gItems = (d.grammarDaily && d.grammarDaily.items) || [];
+    // 세 표의 줄 수를 맞춘다. 단어·리딩은 사인란 높이만큼(4줄) 더 길게 빈 줄을 두어
+    // 세 단이 같은 아래선에서 끝나게 한다(사진 속 성적표 양식처럼). 좁은 화면에서는 빈 줄을 숨긴다.
+    const ROWS = Math.max(MIN_ROWS, wItems.length, rItems.length, gItems.length);
+    function dateCell(date) {
+      const s = U.fmtShort(date);
+      const m = /^(\d+\/\d+)\s*\((\S)\)$/.exec(s);
+      if (!m) return '<b>' + U.esc(s) + '</b>';
+      return '<b>' + U.esc(m[1]) + '</b><i>' + U.esc(m[2]) + '</i>';
     }
-    let h = '<div class="mbreak">';
-    h += scoreBlock('단어 테스트', d.word);
-    h += scoreBlock('리딩 테스트', d.reading);
+    function col(title, kind, th2, obj) {
+      const items = (obj && obj.items) || [];
+      const n = kind === 'grammar' ? ROWS : ROWS + 4;
+      let t = '<section class="ss-col ss-col-' + kind + '"><div class="ss-col-head"><span class="ss-bar" aria-hidden="true">■</span><b>' + title + '</b>';
+      if (obj && obj.c) t += '<span class="ss-col-sum">평균 ' + obj.avg + '점 · ' + obj.c + '회</span>';
+      t += '</div><table class="ss-table"><colgroup><col class="ss-c-date"><col class="ss-c-scope"><col class="ss-c-kind"><col class="ss-c-val"></colgroup>'
+        + '<thead><tr><th>날짜</th><th>' + th2 + '</th><th colspan="2">점수</th></tr></thead><tbody>';
+      for (let i = 0; i < n; i++) {
+        const x = items[i];
+        if (!x) {
+          t += '<tr class="ss-row-a ss-blank ss-filler"><td rowspan="2" class="ss-date"></td><td rowspan="2" class="ss-scope"></td><th class="ss-kind">점수</th><td class="ss-val"></td></tr>'
+            + '<tr class="ss-row-b ss-blank ss-filler"><th class="ss-kind">재시</th><td class="ss-val"></td></tr>';
+          continue;
+        }
+        const ok = (x.ok === undefined || x.ok === null) ? (Number(x.s) >= pass) : !!x.ok;
+        const nTxt = x.n || '';
+        const rt = x.rt || '';
+        const rtCls = !rt ? '' : (rt.indexOf('통과') >= 0 ? ' pass' : ' open');
+        t += '<tr class="ss-row-a"><td rowspan="2" class="ss-date">' + dateCell(x.d) + '</td><td rowspan="2" class="ss-scope">' + U.esc(nTxt) + '</td><th class="ss-kind">점수</th><td class="ss-val ' + (ok ? 'pass' : 'fail') + '">' + U.esc(x.s) + '</td></tr>'
+          + '<tr class="ss-row-b"><th class="ss-kind">재시</th><td class="ss-val rt' + rtCls + '">' + U.esc(rt) + '</td></tr>';
+      }
+      t += '</tbody></table></section>';
+      return t;
+    }
+    const subParts = [];
+    if (hdr.m) subParts.push(U.monthLabel(hdr.m));
+    if (hdr.cn) subParts.push(hdr.cn);
+    let h = '<section class="ss-sheet" aria-label="성적표">';
+    h += '<header class="ss-head"><div class="ss-head-title"><h2>성적표</h2>' + (subParts.length ? '<div class="ss-head-sub">' + U.esc(subParts.join(' · ')) + '</div>' : '') + '</div>'
+      + '<div class="ss-head-info">'
+      + '<div class="ss-info-row"><span>학생이름</span><b>' + U.esc(hdr.n || '') + '</b></div>'
+      + '<div class="ss-info-row"><span>담당선생님</span><b>' + U.esc(hdr.tn || hdr.t || '') + '</b></div>'
+      + '</div></header>';
+    h += '<div class="ss-cols">';
+    h += col('단어', 'word', 'DAY', d.word);
+    h += col('리딩', 'reading', '시험범위', d.reading);
+    h += '<div class="ss-col-wrap">' + col('문법', 'grammar', '시험범위', d.grammarDaily)
+      + '<div class="ss-sign"><div class="ss-sign-title">&lt;학부모님 사인&gt;</div><p>한 달 간 열심히 공부한 아이에게 칭찬 부탁드리며, 아래에 서명 부탁드립니다.</p><div class="ss-sign-space"></div></div></div>';
+    h += '</div></section>';
+    return h;
+  };
 
-    h += '<div class="mb-row">';
-    // 문법: 수업별 문법 테스트(단어·리딩과 같은 날짜별 칩). 예전 링크(payload.d.grammarDaily 없음)는 예전 회차만 보인다.
+  // 성적표 아래 상세(출결·과제 · 재시·보강 · 이전 회차 문법 · 이번 달 수업 진도)
+  R.monthlyBodyHtml = function (d) {
+    if (!d) return '';
+    let h = '<div class="mbreak">';
+    // 예전 월 1~4회차 문법 시험(state.grammar) 기록이 남아 있을 때만 성적표 아래에 따로 보여 준다
     const hasLegacyGrammar = !!(d.grammar && d.grammar.some(function (v) { return v !== null && v !== undefined; }));
-    const hasDailyBlock = d.grammarDaily !== undefined || !hasLegacyGrammar;
-    if (hasDailyBlock) h += scoreBlock('문법 테스트', d.grammarDaily);
     if (hasLegacyGrammar) {
-      h += '<div class="mb-block"><div class="mb-head"><b>문법 시험' + (hasDailyBlock ? ' <small>(이전 회차 기록)</small>' : '') + '</b>' + (d.gAvg !== null && d.gAvg !== undefined ? '<span class="mb-sum">평균 ' + d.gAvg + '점</span>' : '') + '</div><div class="mb-chips">';
+      h += '<div class="mb-block"><div class="mb-head"><b>문법 시험 <small>(이전 회차 기록)</small></b>' + (d.gAvg !== null && d.gAvg !== undefined ? '<span class="mb-sum">평균 ' + d.gAvg + '점</span>' : '') + '</div><div class="mb-chips">';
       (d.grammar || []).forEach(function (v, i) {
         h += (v === null || v === undefined)
           ? '<span class="mb-chip none"><i>' + (i + 1) + '회</i> —</span>'
@@ -310,14 +360,13 @@
       });
       h += '</div></div>';
     }
-    // 출결·과제
-    h += '<div class="mb-block"><div class="mb-head"><b>출결 · 과제</b></div><div class="mb-lines">'
-      + '<span>출석 ' + d.at.p + ' · 지각 ' + d.at.l + ' · 결석 ' + d.at.a + (d.at.r !== null && d.at.r !== undefined ? ' <b>(출석률 ' + d.at.r + '%)</b>' : '') + '</span>'
-      + '<span>과제 완료 ' + d.hw.d + ' · 미완 ' + d.hw.p + ' · 미제출 ' + d.hw.m + (d.hw.r !== null && d.hw.r !== undefined ? ' <b>(수행률 ' + d.hw.r + '%)</b>' : '') + '</span>'
-      + '</div></div>';
-    h += '</div>';
-
     h += '<div class="mb-row">';
+    // 출결·과제
+    const at = d.at || {}, hw = d.hw || {};
+    h += '<div class="mb-block"><div class="mb-head"><b>출결 · 과제</b></div><div class="mb-lines">'
+      + '<span>출석 ' + at.p + ' · 지각 ' + at.l + ' · 결석 ' + at.a + (at.r !== null && at.r !== undefined ? ' <b>(출석률 ' + at.r + '%)</b>' : '') + '</span>'
+      + '<span>과제 완료 ' + hw.d + ' · 미완 ' + hw.p + ' · 미제출 ' + hw.m + (hw.r !== null && hw.r !== undefined ? ' <b>(수행률 ' + hw.r + '%)</b>' : '') + '</span>'
+      + '</div></div>';
     // 재시·보강
     h += '<div class="mb-block"><div class="mb-head"><b>재시 · 보강</b></div><div class="mb-lines">';
     let extra = 0;
@@ -339,14 +388,20 @@
     });
     if (!extra) h += '<span class="mb-none">이번 달 재시·보강 기록이 없어요.</span>';
     h += '</div></div>';
+    h += '</div>';
     // 월 진도
     h += '<div class="mb-block"><div class="mb-head"><b>이번 달 수업 진도</b><span class="mb-sum">' + (d.lessons ? d.lessons.length : 0) + '회</span></div><div class="mb-lines">';
     if (d.lessons && d.lessons.length) d.lessons.forEach(function (l) { h += '<span>· ' + U.fmtShort(l.d) + ' ' + U.esc(l.t) + '</span>'; });
     else h += '<span class="mb-none">이번 달 기록된 진도가 없어요.</span>';
     h += '</div></div>';
     h += '</div>';
-    h += '</div>';
     return h;
+  };
+
+  // 월간 상세를 화면용 HTML로 (교사 리포트 카드 · 학부모 전용 링크 공용)
+  R.monthlyDetailHtml = function (d, ctx) {
+    if (!d) return '';
+    return R.monthlySheetHtml(d, ctx) + R.monthlyBodyHtml(d);
   };
 
   // 학부모 전용 링크에 담을(그 학생·그 리포트 내용만) 데이터
@@ -373,7 +428,10 @@
         ga: stats.gAvg,
         pr: stats.passedRt.length, or: stats.openRt.length, md: stats.mkDone.length, mp: stats.mkPending.length
       },
-      d: R.monthlyDetail(stats)
+      d: R.monthlyDetail(stats, {
+        n: student.name, cn: cls.name, m: month,
+        tn: (set.teacherName || '').trim(), ac: (set.academyName || '').trim()
+      })
     };
   };
 

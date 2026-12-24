@@ -324,11 +324,27 @@
       if (arr.every(function (v) { return !U.isScore(v); })) delete st.grammar[k];
     },
 
+    // v2.0.1: 재시 한 줄 요약 — 성적표 '재시' 칸에 들어가는 문구
+    //   통과: '88 통과' · '65→88 통과' / 진행 중: '70 (진행중)' · '(진행중)' / 재시 없음: ''
+    retestSummary: function (rt) {
+      if (!rt) return '';
+      const att = Array.isArray(rt.attempts) ? rt.attempts : [];
+      const seq = att.filter(function (a) { return U.isScore(a.score); }).map(function (a) { return String(Number(a.score)); });
+      if (rt.status === 'passed') return seq.length ? seq.join('→') + ' 통과' : '통과';
+      return seq.length ? seq.join('→') + ' (진행중)' : '(진행중)';
+    },
+
     // 월간 통계
     monthStats: function (cls, stu, month) {
       const st = S.state;
       const pass = S.passScore(cls);
       const recs = [];
+      function retestFor(date, kind) {
+        const rt = (st.retests || []).find(function (x) {
+          return x.classId === cls.id && x.studentId === stu.id && x.examDate === date && x.testKind === kind;
+        });
+        return S.retestSummary(rt);
+      }
       Object.keys(st.records).forEach(function (k) {
         const r = st.records[k];
         if (r.classId === cls.id && r.studentId === stu.id && (r.date || '').indexOf(month) === 0) recs.push(r);
@@ -340,14 +356,16 @@
       recs.forEach(function (r) {
         if (r.status && att[r.status] !== undefined) att[r.status]++;
         if (r.hw && hw[r.hw] !== undefined) hw[r.hw]++;
+        const l = st.lessons[lessonKey(cls.id, r.date)] || null;
         if (r.status !== 'absent') {
-          if (U.isScore(r.word)) word.push({ date: r.date, score: Number(r.word) });
-          if (U.isScore(r.reading)) reading.push({ date: r.date, score: Number(r.reading) });
+          // v2.0.1: 성적표 표에 시험범위(n)와 재시 결과(rt)를 함께 담는다.
+          // n 은 그날 수업 입력의 테스트 이름(단어 wordName · 리딩 readingName · 문법 grammarName).
+          if (U.isScore(r.word)) word.push({ date: r.date, score: Number(r.word), n: String((l && l.wordName) || '').trim(), rt: retestFor(r.date, 'word') });
+          if (U.isScore(r.reading)) reading.push({ date: r.date, score: Number(r.reading), n: String((l && l.readingName) || '').trim(), rt: retestFor(r.date, 'reading') });
           // v1.0.10: 수업별 문법 테스트(수업 입력 → 테스트 → 문법) 점수.
           // v1.0.8 규칙대로 그 수업의 '문법' 테스트 이름을 적은 경우에만 기록으로 센다(빈 칸은 미시행).
-          const l = st.lessons[lessonKey(cls.id, r.date)] || null;
           if (S.lessonGrammarOn(l) && U.isScore(r.grammar)) {
-            grammarDaily.push({ date: r.date, score: Number(r.grammar), name: S.grammarLabel(l) });
+            grammarDaily.push({ date: r.date, score: Number(r.grammar), name: S.grammarLabel(l), n: S.grammarLabel(l), rt: retestFor(r.date, 'grammar') });
           }
         }
       });
