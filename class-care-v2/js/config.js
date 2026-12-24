@@ -1,4 +1,4 @@
-/* 수업관리 (Class Care) v2.0.1 — 배포 설정 (Supabase)
+/* 수업관리 (Class Care) v2.0.2 — 배포 설정 (Supabase)
  * ─────────────────────────────────────────────────────────────
  * ① supabaseUrl      : Supabase Dashboard → Project Settings → API → Project URL
  * ② supabaseAnonKey  : 같은 화면의 anon / publishable key  (공개용 키)
@@ -10,7 +10,7 @@
  */
 window.CC = window.CC || {};
 CC.config = {
-  appVersion: '2.0.1',
+  appVersion: '2.0.2',
   supabaseUrl: 'https://jwazsvbaxnpnjyknvcrk.supabase.co',
   supabaseAnonKey: 'sb_publishable_d4mAW9bcWiqdIm46mRRozQ_jvBNLhLq',
   appUrl: 'https://anisolco.github.io/class-care-v2/'

@@ -223,18 +223,17 @@
       stats.lessons.forEach(function (l) { lines.push('· ' + U.fmtShort(l.date) + ' ' + l.topic); });
     }
 
-    const close = [];
-    if (stats.passedRt.length) close.push('재시도 포기하지 않고 끝까지 마무리해 준 모습이 정말 대견합니다.');
-    if (stats.openRt.length) close.push('아직 마무리 중인 재시는 다음 달에도 선생님이 함께 챙기겠습니다.');
-    if (stats.mkPending.length) close.push('보강 예정인 수업은 일정을 맞춰 꼭 함께 하겠습니다.');
-    if (stats.attTotal && stats.attRate >= 90 && (stats.hwRate === null || stats.hwRate >= 80)) close.push('한 달 동안 수업과 숙제를 성실하게 챙겨 준 덕분에 좋은 흐름을 이어갔어요.');
-    if (stats.attTotal && stats.attRate < 80) close.push('다음 달에는 결석 없이 수업에 함께할 수 있도록 일정을 함께 살펴봐 주세요.');
-    close.push('따뜻한 관심과 응원 보내주셔서 늘 감사드립니다. 궁금하신 점은 언제든 편하게 연락 주세요. 😊');
+    // v2.0.2: 마무리 인사말은 성적표 안 '선생님 한마디'와 같은 공용 함수(monthlyClosingText)로 만든다
+    const closing = R.monthlyClosingText({
+      at: { p: stats.att.present, l: stats.att.late, a: stats.att.absent, r: stats.attRate },
+      hw: { r: stats.hwRate },
+      passedRt: stats.passedRt, openRt: stats.openRt, mkPending: stats.mkPending
+    }, { ac: academy, tn: teacher });
 
     lines.push('');
-    lines.push(close.join(' '));
+    lines.push(closing.text);
     lines.push('');
-    lines.push((academy ? academy + ' · ' : '') + (teacher ? teacher + ' 선생님' : '담임 선생님') + ' 드림');
+    lines.push(closing.signoff);
     return lines.join('\n').replace(/\n{3,}/g, '\n\n');
   };
 
@@ -282,9 +281,32 @@
     return out;
   };
 
-  // v2.0.1: 성적표 시트 — 사용자가 보낸 사진 양식 그대로
+  // v2.0.2: 성적표 아래 '선생님 한마디' 문구 — 월간 리포트 마무리 인사말과 같은 규칙의 공용 함수.
+  //   상세 데이터(d: at · hw · passedRt · openRt · mkPending)만으로 문구를 다시 만들므로
+  //   예전 링크(payload.d · h 없음)에서도 그대로 동작한다.
+  R.monthlyClosingText = function (d, hdr) {
+    d = d || {}; hdr = hdr || {};
+    const at = d.at || {}, hw = d.hw || {};
+    const attTotal = (Number(at.p) || 0) + (Number(at.l) || 0) + (Number(at.a) || 0);
+    const attRate = (at.r === null || at.r === undefined) ? null : Number(at.r);
+    const hwRate = (hw.r === null || hw.r === undefined) ? null : Number(hw.r);
+    const passedRt = d.passedRt || [], openRt = d.openRt || [], mkPending = d.mkPending || [];
+    const lines = [];
+    if (passedRt.length) lines.push('재시도 포기하지 않고 끝까지 마무리해 준 모습이 정말 대견합니다.');
+    if (openRt.length) lines.push('아직 마무리 중인 재시는 다음 달에도 선생님이 함께 챙기겠습니다.');
+    if (mkPending.length) lines.push('보강 예정인 수업은 일정을 맞춰 꼭 함께 하겠습니다.');
+    if (attTotal && attRate !== null && attRate >= 90 && (hwRate === null || hwRate >= 80)) lines.push('한 달 동안 수업과 숙제를 성실하게 챙겨 준 덕분에 좋은 흐름을 이어갔어요.');
+    if (attTotal && attRate !== null && attRate < 80) lines.push('다음 달에는 결석 없이 수업에 함께할 수 있도록 일정을 함께 살펴봐 주세요.');
+    lines.push('따뜻한 관심과 응원 보내주셔서 늘 감사드립니다. 궁금하신 점은 언제든 편하게 연락 주세요. 😊');
+    const academy = String(hdr.ac || '').trim();
+    const teacher = String(hdr.tn || hdr.t || '').trim();
+    const signoff = (academy ? academy + ' · ' : '') + (teacher ? teacher + ' 선생님' : '담임 선생님') + ' 드림';
+    return { lines: lines, text: lines.join(' '), signoff: signoff };
+  };
+
+  // v2.0.2: 성적표 시트 — 사용자가 보낸 사진 양식 그대로
   //   머리글(성적표 · 학생이름 · 담당선생님) + 3단 표(■단어 날짜/DAY/점수, ■리딩 날짜/시험범위/점수, ■문법 날짜/시험범위/점수)
-  //   각 칸은 '점수' 와 '재시' 두 줄. 문법 표 아래 <학부모님 사인> 서명란.
+  //   각 칸은 '점수' 와 '재시' 두 줄. 문법 표 아래 서명란 대신 '선생님 한마디'(마무리 인사말 + 서명).
   //   예전 링크(payload.d)에는 n · rt · h 가 없을 수 있으므로 모두 빈 값으로 버틴다.
   R.monthlySheetHtml = function (d, ctx) {
     d = d || {}; ctx = ctx || {};
@@ -294,7 +316,7 @@
     const wItems = (d.word && d.word.items) || [];
     const rItems = (d.reading && d.reading.items) || [];
     const gItems = (d.grammarDaily && d.grammarDaily.items) || [];
-    // 세 표의 줄 수를 맞춘다. 단어·리딩은 사인란 높이만큼(4줄) 더 길게 빈 줄을 두어
+    // 세 표의 줄 수를 맞춘다. 단어·리딩은 문법 표 아래 '선생님 한마디' 상자 높이만큼(4줄) 더 길게 빈 줄을 두어
     // 세 단이 같은 아래선에서 끝나게 한다(사진 속 성적표 양식처럼). 좁은 화면에서는 빈 줄을 숨긴다.
     const ROWS = Math.max(MIN_ROWS, wItems.length, rItems.length, gItems.length);
     function dateCell(date) {
@@ -336,11 +358,14 @@
       + '<div class="ss-info-row"><span>학생이름</span><b>' + U.esc(hdr.n || '') + '</b></div>'
       + '<div class="ss-info-row"><span>담당선생님</span><b>' + U.esc(hdr.tn || hdr.t || '') + '</b></div>'
       + '</div></header>';
+    const closing = R.monthlyClosingText(d, hdr);
     h += '<div class="ss-cols">';
     h += col('단어', 'word', 'DAY', d.word);
     h += col('리딩', 'reading', '시험범위', d.reading);
     h += '<div class="ss-col-wrap">' + col('문법', 'grammar', '시험범위', d.grammarDaily)
-      + '<div class="ss-sign"><div class="ss-sign-title">&lt;학부모님 사인&gt;</div><p>한 달 간 열심히 공부한 아이에게 칭찬 부탁드리며, 아래에 서명 부탁드립니다.</p><div class="ss-sign-space"></div></div></div>';
+      + '<div class="ss-note"><div class="ss-note-head"><span class="ss-bar" aria-hidden="true">■</span><b>선생님 한마디</b></div>'
+      + '<p class="ss-note-text">' + U.esc(closing.text) + '</p>'
+      + '<div class="ss-note-sign">' + U.esc(closing.signoff) + '</div></div></div>';
     h += '</div></section>';
     return h;
   };

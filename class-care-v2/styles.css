@@ -474,7 +474,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .p-sec-title { font-size: 13px; font-weight: 800; color: var(--navy); margin: 4px 0 8px; }
 
 /* ============================================================
-   v2.0.1 — 월간 성적표 (성적표 양식 · 3단 표 · 학부모님 사인)
+   v2.0.1 — 월간 성적표 (성적표 양식 · 3단 표)
+   v2.0.2 — 학부모님 사인란 → 선생님 한마디(마무리 인사말 + 서명)
    ============================================================ */
 .ss-sheet { border: 1.5px solid #2a3d58; border-radius: 14px; background: #fff; padding: 14px 14px 16px; margin-bottom: 12px; color: var(--navy); }
 .ss-head { display: flex; align-items: stretch; border: 1.5px solid #2a3d58; border-radius: 10px; overflow: hidden; margin-bottom: 14px; background: #fff; }
@@ -512,16 +513,19 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .ss-val.rt.pass { color: var(--sage-deep); }
 .ss-val.rt.open { color: var(--amber); }
 .ss-blank td, .ss-blank th { height: 19px; }
-.ss-sign { margin-top: 12px; border: 1.5px solid #2a3d58; border-radius: 10px; padding: 12px 12px 12px; background: #fff; flex: 1; display: flex; flex-direction: column; }
-.ss-sign-title { font-size: 13.5px; font-weight: 800; color: var(--navy); text-align: center; letter-spacing: -.01em; }
-.ss-sign p { font-size: 11px; color: #4a5b6e; text-align: center; line-height: 1.55; margin: 5px 0 9px; }
-.ss-sign-space { flex: 1; min-height: 96px; }
+.ss-note { margin-top: 12px; border: 1.5px solid #2a3d58; border-radius: 10px; padding: 11px 12px 10px; background: #fbfdfb; flex: 1 0 auto; display: flex; flex-direction: column; }
+.ss-note-head { display: flex; align-items: center; gap: 4px; margin: 0 0 7px 0; padding-bottom: 6px; border-bottom: 1px solid #dbe4dd; }
+.ss-note-head .ss-bar { color: var(--sage-dark); font-size: 10px; line-height: 1; }
+.ss-note-head b { font-size: 12.5px; font-weight: 800; color: var(--navy); letter-spacing: -.01em; }
+.ss-note-text { font-size: 11px; color: #33485f; line-height: 1.68; margin: 0; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.ss-note-sign { margin-top: auto; padding-top: 10px; text-align: right; font-size: 10.5px; font-weight: 700; color: var(--muted); line-height: 1.45; letter-spacing: -.01em; }
 @media (max-width: 899px) {
   .ss-table tbody tr.ss-filler { display: none; }
-  .ss-col-wrap .ss-sign-space { min-height: 110px; }
 }
 @media (min-width: 900px) {
   .ss-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  /* '선생님 한마디' 길이와 관계없이 세 단의 아래선을 맞춘다 — 남는 높이는 단어·리딩 표의 빈 줄이 늘어나 채운다 */
+  .ss-col > .ss-table { flex: 1 0 auto; }
 }
 
 /* 반 · 학생 관리 */
@@ -641,7 +645,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
   .main { padding: 0 !important; }
   .rep-card { border: none; box-shadow: none; padding: 0; margin: 0; }
   .ss-sheet { break-inside: avoid; page-break-inside: avoid; }
-  .ss-table thead th, .ss-head-title, .ss-date, .ss-kind { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* A4 인쇄에서도 3단 성적표 그대로 — 세 단 아래선과 '선생님 한마디' 상자 높이를 맞춘다 */
+  .ss-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ss-col > .ss-table { flex: 1 0 auto; }
+  .ss-table tbody tr.ss-filler { display: table-row; }
+  .ss-table thead th, .ss-head-title, .ss-date, .ss-kind, .ss-note { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .mb-block, .ptile, .mtile { break-inside: avoid; }
 }
 

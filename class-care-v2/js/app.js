@@ -1174,7 +1174,7 @@
     return h;
   }
 
-  // v2.0.1: 월간 성적표 시트(3단 표 + 학부모님 사인) → 그 아래 요약 타일 → 상세 블록 순서
+  // v2.0.2: 월간 성적표 시트(3단 표 + 선생님 한마디) → 그 아래 요약 타일 → 상세 블록 순서
   function monthlyCtx(t) {
     const set = (D.state && D.state.settings) || {};
     return {
