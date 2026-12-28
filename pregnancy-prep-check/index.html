@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101114" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FAF6F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#FAF6F1" media="(prefers-color-scheme: dark)">
 <title>임신 준비 체크 — 부부 데일리 체크리스트</title>
 <meta name="description" content="임신 준비부터 출산·산후까지 주차별 할 일을 체크하고, 달력에 임신 준비중·배란일·관계일·임신 확정·출산을 기록하는 부부용 체크리스트. 설치 없이 브라우저에서 바로 쓰고 기록은 이 기기에 저장됩니다.">
 <meta property="og:title" content="임신 준비 체크 — 부부 데일리 체크리스트">
@@ -558,7 +558,6 @@
   }
   .dad-tip b{ color:var(--text); font-weight:700; margin-right:5px; }
   .birth-card .jf{ margin-bottom:6px; }
-
   /* ===== 공개 웹 단독본 보정: 이모지 아이콘 · 하단 안내 ===== */
   .emoji-pic{ display:inline-flex; align-items:center; justify-content:center; font-size:22px; line-height:1; }
   .role-pic.emoji-pic{ font-size:30px; }
@@ -566,6 +565,369 @@
   @media (hover: none){
     input, .jdate{ font-size:16px; }
   }
+</style>
+<style id="cotton-theme">
+/* ============================================================
+   🧸 따뜻한 코튼 · 모노라인 (디자인 시안 프리뷰 전용 CSS 리스킨)
+   - 기능·문구·저장 구조는 원본과 동일. 색·선·둥근 모서리·여백만 교체.
+   - 엄마 버전: 크림·피치베이지 + 코코아 로즈브라운
+   - 아빠 버전: 세이지·슬레이트 + 딥 세이지
+   ============================================================ */
+:root{
+  --cotton-ground:#FAF6F1;
+  --cotton-card:#FFFDF9;
+  --cotton-line:#E8DFD4;
+  --cotton-line-soft:#EFE8DE;
+  --cotton-fill:#F4EDE4;
+  --cotton-text:#3D2E29;
+  --cotton-quiet:#7E6D62;
+  --cotton-faint:#AA9B8E;
+  --paper-shadow:0 1px 2px rgba(110,82,64,.04), 0 8px 22px -12px rgba(110,82,64,.16);
+
+  --ground:var(--cotton-ground);
+  --card:var(--cotton-card);
+  --fill:var(--cotton-fill);
+  --text:var(--cotton-text);
+  --quiet:var(--cotton-quiet);
+  --faint:var(--cotton-faint);
+
+  --key:#9C665B;
+  --key-deep:#7E4F46;
+  --key-soft:#F7ECE5;
+  --key-line:#E9D2C5;
+  --on-key:#FFFBF6;
+  --hero-ink:#3D2E29;
+  --hero-ink-soft:rgba(61,46,41,.72);
+  --hero-line:#EAD6C9;
+
+  --green:#5A8268;
+  --amber:#B07A3C;
+  --red:#B2554A;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:var(--cotton-ground);
+    --card:var(--cotton-card);
+    --fill:var(--cotton-fill);
+    --text:var(--cotton-text);
+    --quiet:var(--cotton-quiet);
+    --faint:var(--cotton-faint);
+    --green:#5A8268;
+    --amber:#B07A3C;
+    --red:#B2554A;
+    /* 다크 모드에서도 코튼 톤 유지: 원본의 다크용 밝은 달력 마커 색을 되돌림 */
+    --mk-prep:#B7791F;
+    --mk-ovu:#0E8F9C;
+    --mk-sex:#C9367F;
+    --mk-conf:#2F63D9;
+    --mk-birth:#6D46C9;
+    color-scheme:light;
+  }
+}
+
+body[data-role="mom"]{
+  --key:#9C665B; --key-deep:#7E4F46; --key-soft:#F7ECE5; --key-line:#E9D2C5;
+  --hero-ink:#3D2E29; --hero-ink-soft:rgba(61,46,41,.72); --hero-line:#EAD6C9;
+}
+body[data-role="dad"]{
+  --key:#4E6A5E; --key-deep:#34493F; --key-soft:#EAF2ED; --key-line:#D2E0D7;
+  --on-key:#FBFDFB;
+  --hero-ink:#263B32; --hero-ink-soft:rgba(38,59,50,.74); --hero-line:#CFDFD5;
+}
+
+html{ background:var(--ground); color-scheme:light; }
+body{
+  background:
+    radial-gradient(120% 42% at 50% 0%, #FFFCF8 0%, rgba(255,252,248,0) 70%),
+    var(--ground);
+  color:var(--text);
+  font-size:15px;
+  line-height:1.45;
+  letter-spacing:-0.003em;
+}
+.wrap{ padding:16px 18px calc(48px + env(safe-area-inset-bottom)); }
+
+/* ---------- head ---------- */
+.head{ padding:8px 2px 2px; }
+.head h1{ font-size:22px; font-weight:800; letter-spacing:-0.03em; color:#3D2E29; }
+.head .sub{ margin-top:5px; font-size:12.5px; color:var(--quiet); }
+.role-switch{
+  background:#F1E9DF; border:1px solid var(--cotton-line); padding:3px; gap:2px;
+}
+.rs-btn{ color:var(--quiet); font-weight:700; }
+.rs-btn[aria-pressed="true"]{ background:var(--key); color:var(--on-key); box-shadow:0 2px 6px -2px rgba(110,82,64,.35); }
+
+/* ---------- tabs ---------- */
+.tabs-wrap{ background:var(--ground); margin:10px -18px 10px; padding:6px 18px 8px; }
+.tabs{
+  background:#F1E9DF; border:1px solid var(--cotton-line);
+  padding:4px; gap:4px;
+}
+.tab{ color:var(--quiet); font-weight:600; font-size:13px; }
+.tab[aria-selected="true"]{
+  background:var(--key); color:var(--on-key);
+  box-shadow:0 3px 8px -3px rgba(110,82,64,.45);
+}
+
+/* ---------- hero (엄마: 크림 피치 / 아빠: 세이지 슬레이트) ---------- */
+.hero{
+  background:
+    radial-gradient(120% 100% at 100% 0%, #FCEFE7 0%, rgba(252,239,231,0) 62%),
+    linear-gradient(135deg, #F8EEE6 0%, #F0D9CD 100%);
+  color:var(--hero-ink);
+  border:1px solid var(--hero-line);
+  border-radius:24px;
+  padding:12px 16px 14px;
+  margin-bottom:10px;
+  box-shadow:0 12px 26px -16px rgba(154,102,88,.45);
+}
+body[data-role="dad"] .hero{
+  background:
+    radial-gradient(120% 100% at 100% 0%, #F1F6F2 0%, rgba(241,246,242,0) 62%),
+    linear-gradient(135deg, #EDF4EF 0%, #D6E4DC 100%);
+  border-color:var(--hero-line);
+  box-shadow:0 12px 26px -16px rgba(78,106,94,.5);
+}
+.hbtn{
+  background:rgba(255,253,249,.72); color:var(--key-deep);
+  border:1px solid var(--key-line);
+}
+.date-text{ font-weight:700; color:var(--hero-ink); letter-spacing:-0.01em; }
+.today-pill{
+  background:#FFFDF9; color:var(--key-deep);
+  border:1px solid var(--key-line); font-weight:700;
+}
+.today-pill:disabled, .hbtn:disabled{ opacity:.55; }
+.pct{ letter-spacing:-0.035em; }
+.pct .unit{ color:var(--hero-ink-soft); }
+.hero-count{ color:var(--hero-ink-soft); }
+.hero-role{
+  background:rgba(255,253,249,.7); border:1px solid var(--key-line);
+  color:var(--key-deep); font-size:11px; padding:4px 10px;
+}
+.streak{
+  background:rgba(255,253,249,.62); border:1px solid var(--key-line);
+  color:var(--key-deep); padding:5px 11px;
+}
+.streak em{ color:var(--hero-ink-soft); }
+.hero-bar{ margin-top:12px; height:8px; background:var(--key-line); }
+.hero-bar > i{ background:var(--key); }
+
+/* ---------- hero: 역할 선택 화면 (테라코타 그라디언트) ---------- */
+.hero.picker-hero{
+  background:
+    radial-gradient(110% 95% at 86% 6%, rgba(255,226,209,.26) 0%, rgba(255,226,209,0) 56%),
+    linear-gradient(140deg, #BC7D6B 0%, #9E6459 100%);
+  border:0; border-radius:26px;
+  padding:22px 20px 24px;
+  color:#FFF9F3;
+  box-shadow:0 14px 28px -16px rgba(168,109,99,.65);
+}
+.hero.picker-hero .picker-title{ color:#FFF9F3; letter-spacing:-0.025em; }
+.hero.picker-hero .picker-sub{ color:rgba(255,249,243,.88); }
+
+/* ---------- 역할 선택 카드 ---------- */
+.role-list{ gap:12px; }
+.role-card{
+  background:var(--card); border:1px solid var(--cotton-line);
+  border-radius:24px; padding:16px 16px 16px 18px; min-height:94px; gap:14px;
+  box-shadow:var(--paper-shadow);
+}
+.role-card[data-role="mom"]{ background:linear-gradient(135deg,#FEF7F2 0%, #F8E7DD 100%); border-color:#EAD3C5; }
+.role-card[data-role="dad"]{ background:linear-gradient(135deg,#F5FAF6 0%, #E3EFE8 100%); border-color:#CFDFD5; }
+.role-card .role-pic{
+  width:50px; height:50px; border-radius:50%; font-size:25px;
+  background:#FFFDF9; border:1px solid #E7CEBF;
+}
+.role-card[data-role="dad"] .role-pic{ border-color:#C6D9CC; }
+.role-card .role-name{ font-size:18px; font-weight:800; letter-spacing:-0.02em; }
+.role-card[data-role="mom"] .role-name{ color:#6E453C; }
+.role-card[data-role="dad"] .role-name{ color:#2E473C; }
+.role-card .role-desc{ font-size:12.5px; line-height:1.5; }
+.role-card[data-role="mom"] .role-desc{ color:#7E5B50; }
+.role-card[data-role="dad"] .role-desc{ color:#4F665C; }
+.role-card .role-chev{ color:#B9A99B; }
+
+/* ---------- cards / sections ---------- */
+.card{
+  background:var(--card);
+  border:1px solid var(--cotton-line);
+  border-radius:22px;
+  padding:16px 16px 14px;
+  margin-bottom:10px;
+  box-shadow:var(--paper-shadow);
+}
+.sec{ padding:7px 16px 9px; }
+.sec-head{ min-height:44px; gap:11px; }
+.pic.emoji-pic{
+  width:36px; height:36px; border-radius:50%;
+  background:var(--key-soft); border:1px solid var(--key-line);
+  font-size:18px;
+}
+.sec-title{ font-size:15.5px; font-weight:700; letter-spacing:-0.015em; color:var(--text); }
+.sec-count{
+  flex:none; padding:2px 9px; border-radius:999px;
+  background:var(--fill); color:var(--quiet);
+  font-size:12px; font-weight:600; letter-spacing:0;
+}
+.chev{ color:var(--faint); }
+.sec-lead{ font-size:13.5px; font-weight:700; color:var(--key-deep); margin-bottom:2px; }
+.sec-note{ color:var(--quiet); font-size:11.5px; line-height:1.45; margin-bottom:2px; }
+
+/* ---------- checklist (모노라인 체크박스) ---------- */
+.row{ min-height:46px; padding:5px 0; gap:12px; }
+.box{
+  width:24px; height:24px; border-radius:9px;
+  border:1.5px solid #A8988A;
+  background:#FFFDF9;
+  transition:transform 140ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out;
+}
+.item.on .box{ background:var(--key); border-color:var(--key); }
+.tick{ width:15px; height:15px; }
+.label{ font-size:15px; font-weight:500; color:var(--text); }
+.desc{ color:var(--quiet); font-size:12px; }
+.item.on .label{ color:var(--faint); text-decoration-color:#D8CCC1; }
+
+/* ---------- counters ---------- */
+.val{ color:var(--quiet); }
+.val b{ color:var(--key-deep); font-weight:700; }
+.val.over b, .val.over{ color:var(--red); }
+.step{
+  background:#F8F2EA; border:1px solid var(--cotton-line);
+  border-radius:14px; color:var(--key-deep);
+}
+.ctrl{ padding:0 0 4px; }
+.cups, .cup{ height:44px; }
+.cup::before{ height:9px; border-radius:999px; background:#EFE7DD; }
+.cup.full::before{ background:var(--key); }
+.chip{
+  background:#F8F2EA; border:1px solid var(--cotton-line);
+  color:var(--text); font-weight:500;
+}
+
+/* ---------- record fields ---------- */
+.rec-title{ color:var(--quiet); font-weight:600; }
+.rec-input, .field input, .add-form input, .jdate{
+  background:#F8F2EA; border:1px solid var(--cotton-line);
+  border-radius:14px; color:var(--text);
+}
+.rec-input:focus, .field input:focus, .add-form input:focus, .jdate:focus{
+  box-shadow:0 0 0 2px var(--key);
+}
+.field .unit{ color:var(--quiet); }
+
+/* ---------- custom add ---------- */
+.add-btn{
+  background:#F8F2EA; border:1px solid var(--cotton-line);
+  color:var(--key-deep);
+}
+.add-ok{ background:var(--key); color:var(--on-key); border-radius:14px; }
+.add-no{ color:var(--quiet); }
+.empty{ color:var(--quiet); }
+.del{ color:var(--faint); }
+
+/* ---------- bars ---------- */
+.bar{ height:6px; background:#EFE7DD; }
+.bar > i{ background:var(--key); }
+
+/* ---------- records tab ---------- */
+.d7{ background:var(--fill); border-radius:14px; }
+.d7.today{ background:var(--key); color:var(--on-key); }
+.d7-bar{ background:rgba(140,120,105,.18); }
+.d7-bar b{ background:var(--green); }
+.cal-cell.today .cal-day{ background:var(--key); color:var(--on-key); }
+.cal-cell.sel:not(.today){ background:var(--fill); }
+.cal-legend.ev em{ color:var(--quiet); }
+.wline{ stroke:var(--key); }
+.warea{ fill:var(--key-soft); }
+.wdot{ fill:var(--key); }
+.w-v.down{ color:var(--green); }
+.w-v.up{ color:var(--amber); }
+
+/* ---------- prep tab ---------- */
+.stage-card{
+  padding:18px 18px 16px;
+  background:linear-gradient(180deg, var(--key-soft) 0%, var(--card) 52%);
+  border-radius:24px;
+}
+.stage-badge{ background:var(--key); color:var(--on-key); padding:5px 11px; font-size:11.5px; }
+.stage-side{ color:var(--key-deep); font-size:12.5px; }
+.stage-title{ font-size:21px; letter-spacing:-0.025em; }
+.stage-sub{ color:var(--quiet); font-size:12px; }
+.stage-prog .bar{ height:8px; }
+.stage-cnt{ color:var(--quiet); }
+.stage-cap{ color:var(--quiet); }
+.basis{ border-top:1px solid var(--cotton-line-soft); }
+.basis-t{ color:var(--text); }
+.basis-val{ color:var(--key-deep); }
+.basis-hint{ color:var(--quiet); }
+
+.stage-bar{ gap:7px; margin:14px 0 14px; }
+.schip{
+  background:var(--card); border:1px solid var(--cotton-line);
+  border-radius:16px; min-height:56px;
+}
+.schip .sc-n{ color:var(--text); }
+.schip .sc-r{ color:var(--quiet); }
+.schip[aria-selected="true"]{ background:var(--key); border-color:var(--key); }
+.schip[aria-selected="true"] .sc-n{ color:var(--on-key); }
+.schip[aria-selected="true"] .sc-r{ color:var(--on-key); opacity:.78; }
+.schip.cur::after{ background:var(--green); }
+.schip[aria-selected="true"].cur::after{ background:#FFFDF9; }
+
+.stage-jump{ background:var(--fill); color:var(--quiet); }
+.stage-jump button{ color:var(--key-deep); }
+
+.rng-tag{ background:var(--fill); color:var(--quiet); font-weight:700; }
+.rng.now .rng-tag{ background:var(--key); color:var(--on-key); }
+.rng-title{ color:var(--text); }
+.rng.now{ box-shadow:inset 0 0 0 1.5px var(--key); }
+.dad-tip{
+  background:var(--key-soft);
+  border:1px solid var(--key-line);
+  border-left:3px solid var(--key);
+  border-radius:14px;
+  color:#56695F;
+  padding:11px 13px;
+  font-size:12.5px;
+  line-height:1.55;
+  margin:4px 0 8px;
+}
+.dad-tip b{ color:var(--key-deep); font-weight:700; }
+
+/* ---------- sheet / toast ---------- */
+.sheet{ background:var(--card); border-radius:26px 26px 0 0; border-top:1px solid var(--cotton-line); }
+.sheet-grab{ background:#D8CCC1; }
+.sheet-x{ color:var(--quiet); }
+.ev-btn{ background:var(--fill); border:1px solid var(--cotton-line); border-radius:16px; color:var(--text); }
+.sheet-sec{ border-top:1px solid var(--cotton-line-soft); }
+.sheet-primary{ background:var(--key); color:var(--on-key); border-radius:16px; }
+.sheet-foot{ color:var(--faint); }
+.toast{ background:#4B3A35; color:#FFFBF6; box-shadow:0 10px 26px -8px rgba(75,58,53,.45); }
+
+.web-foot{ color:var(--faint); line-height:1.6; }
+
+/* ---------- small polish ---------- */
+.sec-head:active, .row:active{ transform:scale(.99); }
+.cat-row .bar > i{ background:var(--green); }
+.cat-pct{ color:var(--quiet); }
+.w-k{ color:var(--quiet); }
+.w-axis{ color:var(--quiet); }
+
+/* ---------- 역할 선택 화면: 아래쪽 여백에 은은한 모노라인 링 장식 ---------- */
+body[data-role="pick"] .wrap{ position:relative; z-index:1; }
+body[data-role="pick"]::after{
+  content:""; position:fixed; left:50%; bottom:-230px; width:560px; height:560px;
+  transform:translateX(-50%); border-radius:50%; pointer-events:none; z-index:0;
+  background:repeating-radial-gradient(circle at 50% 50%,
+    rgba(0,0,0,0) 0 43px, rgba(196,170,150,.32) 43px 44px, rgba(0,0,0,0) 44px 88px,
+    rgba(78,106,94,.20) 88px 89px, rgba(0,0,0,0) 89px 134px,
+    rgba(196,142,125,.26) 134px 135px, rgba(0,0,0,0) 135px 180px,
+    rgba(78,106,94,.14) 180px 181px, rgba(0,0,0,0) 181px 226px,
+    rgba(196,142,125,.18) 226px 227px, rgba(0,0,0,0) 227px 272px);
+  opacity:.9;
+}
+
 </style>
 </head>
 <body>
