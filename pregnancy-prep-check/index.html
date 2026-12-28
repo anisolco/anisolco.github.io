@@ -2401,7 +2401,7 @@
     else if (e.key === 'Escape') { e.preventDefault(); closeAddForm(); }
   });
 
-  /* 앱이 내려주는 그림(_platform)이 없을 때 빈 이미지 자리를 남기지 않음 */
+  /* 그림 아이콘을 불러오지 못했을 때 빈 자리를 남기지 않음 */
   view.addEventListener('error', function(e){
     var t = e.target;
     if (t && t.tagName === 'IMG' && t.classList.contains('pic')) {
