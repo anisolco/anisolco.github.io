@@ -869,13 +869,18 @@
     const hwGrammarPages = String(les.hwGrammarPages || '');
     const hwTestDay = les.hwTestDay || defaultHwTestDay(date, cls);
     const HW_DAYS = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
+    // v1.0.14: 오늘 진도 라벨 옆에 반 문제집 이름(bookReading · bookGrammar · bookWriting)을 작고 은은하게 표시. 비어 있으면 라벨만.
+    const progLabel = function (text, book) {
+      const b = String(book || '').trim();
+      return '<span class="prog-label"><b>' + text + '</b>' + (b ? '<span class="prog-book" title="' + U.esc(b) + '">' + U.esc(b) + '</span>' : '') + '</span>';
+    };
     h += '<div class="progress-group">'
       + '<div class="progress-row">'
       + '<span class="progress-group-title">오늘 진도</span>'
       + '<div class="progress-fields">'
-      + '<label class="field"><span>리딩</span><input type="text" data-field="lesson.progressReading" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressReading || '') + '" placeholder="예: S1 본문 해석" autocomplete="off"></label>'
-      + '<label class="field"><span>문법</span><input type="text" data-field="lesson.progressGrammar" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressGrammar || '') + '" placeholder="예: Unit 7. 관계대명사 who/which" autocomplete="off"></label>'
-      + '<label class="field"><span>영작</span><input type="text" data-field="lesson.progressWriting" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressWriting || '') + '" placeholder="예: 관계대명사 문장 5개" autocomplete="off"></label>'
+      + '<label class="field">' + progLabel('리딩', cls.bookReading) + '<input type="text" data-field="lesson.progressReading" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressReading || '') + '" placeholder="예: S1 본문 해석" autocomplete="off"></label>'
+      + '<label class="field">' + progLabel('문법', cls.bookGrammar) + '<input type="text" data-field="lesson.progressGrammar" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressGrammar || '') + '" placeholder="예: Unit 7. 관계대명사 who/which" autocomplete="off"></label>'
+      + '<label class="field">' + progLabel('영작', cls.bookWriting) + '<input type="text" data-field="lesson.progressWriting" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(les.progressWriting || '') + '" placeholder="예: 관계대명사 문장 5개" autocomplete="off"></label>'
       + '</div>'
       + '</div>'
       + '</div>'
