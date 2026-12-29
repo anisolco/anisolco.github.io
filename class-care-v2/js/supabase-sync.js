@@ -1,6 +1,6 @@
-/* 수업관리 (Class Care) v2.0.0 — Supabase 다중 사용자 동기화
+/* 수업관리 (Class Care) v2.1.0 — Supabase 다중 사용자 동기화
  * ----------------------------------------------------------------------------
- *  · 이메일/비밀번호 로그인 · 초대 코드로 선생님 가입 · 원장 학원 생성 (auth)
+ *  · 이메일/비밀번호 로그인 · 개인용 시작하기(초대 코드 없이 새 공간) · 초대 코드로 선생님 가입 (auth)
  *  · 행(row) 단위 upsert / delete 동기화 — 통째 JSON 덮어쓰기 없음
  *      (classes · students · lessons · records · retests · makeups · grammar_exams · report_states)
  *  · Supabase Realtime 구독 — 다른 선생님이 입력하면 현재 화면에 실시간 반영
@@ -193,8 +193,8 @@
     if (m.indexOf('invalid_code') >= 0) return '초대 코드가 맞지 않아요. 코드를 다시 확인해 주세요.';
     if (m.indexOf('code_used') >= 0) return '이미 사용된 초대 코드예요. 원장님께 새 코드를 받아 주세요.';
     if (m.indexOf('code_expired') >= 0) return '초대 코드가 만료됐어요. 원장님께 새 코드를 받아 주세요.';
-    if (m.indexOf('already_profile') >= 0) return '이미 학원에 연결된 계정이에요.';
-    if (m.indexOf('academy_name_required') >= 0) return '학원 이름을 입력해 주세요.';
+    if (m.indexOf('already_profile') >= 0) return '이미 공간에 연결된 계정이에요.';
+    if (m.indexOf('academy_name_required') >= 0) return '공간 이름을 입력해 주세요.';
     if (m.indexOf('weak_password') >= 0) return '비밀번호는 6자 이상으로 정해 주세요.';
     if (m.indexOf('could not find the table') >= 0 || m.indexOf('pgrst205') >= 0) return 'Supabase 에 아직 표(schema.sql)가 없어요. SQL Editor 에서 supabase/schema.sql 을 먼저 실행해 주세요.';
     if (m.indexOf('could not find the function') >= 0 || m.indexOf('pgrst202') >= 0) return 'Supabase 함수(schema.sql)가 아직 없어요. SQL Editor 에서 supabase/schema.sql 을 먼저 실행해 주세요.';
@@ -263,18 +263,31 @@
     if (b) b.addEventListener('click', function () { location.reload(); });
   }
 
-  // ---------- 4.2 로그인 · 초대 가입 · 학원 만들기 ----------
+  // ---------- 4.2 로그인 · 개인용 시작하기 · 초대 코드로 합류 (v2.1.0) ----------
   function tabBtn(key, label, cur) {
     return '<button type="button" class="auth-tab' + (cur === key ? ' active' : '') + '" data-authtab="' + key + '">' + label + '</button>';
   }
 
+  // v2.1.0: 개인용 시작하기 — 공간 이름을 비워 두면 '{이름}의 수업관리' 로 만든다 (RPC 는 이름이 꼭 필요해서 기본값을 채워 보낸다)
+  function personalAcademyName(typed, name) {
+    const t = String(typed || '').trim();
+    if (t) return t;
+    const n = String(name || '').trim();
+    return n ? (n + '의 수업관리') : '내 수업관리';
+  }
+
+  function demoLinkHtml() {
+    return '<a class="linklike" href="?demo=1" target="_blank" rel="noopener">예시 화면 먼저 보기</a>';
+  }
+
   function renderLoginAuth(opts) {
     opts = opts || {};
-    const tab = opts.tab || 'login';
+    let tab = opts.tab || 'login';
+    if (tab === 'create') tab = 'personal'; // v2.0.x 의 '학원 만들기' 탭 이름 호환
     const pre = opts.prefill || {};
     let inner = '<h1 class="lock-title">선생님, 반가워요.</h1>'
-      + '<p class="lock-desc">이메일과 비밀번호로 로그인해요. 원장이 알려준 <b>초대 코드</b>가 있으면 바로 선생님으로 합류할 수 있어요.</p>'
-      + '<div class="auth-tabs" role="tablist">' + tabBtn('login', '로그인', tab) + tabBtn('join', '초대 코드로 가입', tab) + tabBtn('create', '학원 만들기', tab) + '</div>';
+      + '<p class="lock-desc">이메일과 비밀번호로 로그인해요. 처음이면 <b>개인용 시작하기</b>로 내 공간을 만들고, 같은 학원 선생님은 <b>초대 코드</b>로 합류해요.</p>'
+      + '<div class="auth-tabs" role="tablist">' + tabBtn('login', '로그인', tab) + tabBtn('personal', '개인용 시작하기', tab) + tabBtn('join', '초대 코드로 합류', tab) + '</div>';
 
     if (tab === 'login') {
       inner += '<form id="loginForm" autocomplete="on">'
@@ -283,8 +296,7 @@
         + '<div id="authMsg" class="lock-msg" role="alert">' + esc(opts.msg || '') + '</div>'
         + '<button type="submit" class="btn btn-sage btn-lg lock-btn" id="loginSubmit">로그인</button>'
         + '</form>'
-        + '<div class="lock-foot auth-links"><button type="button" class="linklike" id="btnForgot">비밀번호를 잊었나요?</button></div>'
-        + '<p class="auth-hint">처음이면 <b>[학원 만들기]</b>로 원장 계정을 만들고, 선생님은 원장이 만든 <b>초대 코드</b>로 가입해요.</p>';
+        + '<p class="auth-hint">처음이면 <b>[개인용 시작하기]</b>로 내 공간을 만들고, 같은 학원 선생님은 <b>[초대 코드로 합류]</b>로 들어와요.</p>';
     } else if (tab === 'join') {
       inner += '<form id="joinForm" autocomplete="on">'
         + '<label class="auth-field"><span>초대 코드</span><input id="joinCode" class="auth-inp code" type="text" spellcheck="false" autocomplete="off" placeholder="예: CC-7K3M-9QDX" value="' + esc(pre.code || opts.inviteCode || '') + '"></label>'
@@ -295,19 +307,24 @@
         + '<div id="authMsg" class="lock-msg" role="alert">' + esc(opts.msg || '') + '</div>'
         + '<button type="submit" class="btn btn-sage btn-lg lock-btn" id="joinSubmit">가입하고 합류하기</button>'
         + '</form>'
-        + '<p class="auth-hint">초대 코드에 <b>배정된 반</b>만 보여요. 같은 학원의 다른 반·학생 정보는 열람·수정할 수 없어요.</p>';
+        + '<p class="auth-hint">같은 학원 선생님용이에요. 초대 코드에 <b>배정된 반</b>만 보여요. 학원의 다른 반·학생 정보는 열람·수정할 수 없어요.</p>';
     } else {
-      inner += '<form id="createForm" autocomplete="on">'
-        + '<label class="auth-field"><span>학원 이름</span><input id="createAcademy" class="auth-inp" type="text" placeholder="예: 프라우드 2관학원" value="' + esc(pre.academyName || '') + '"></label>'
-        + '<label class="auth-field"><span>원장 이름 (표시 이름)</span><input id="createName" class="auth-inp" type="text" placeholder="예: 박건민" value="' + esc(pre.displayName || '') + '"></label>'
-        + '<label class="auth-field"><span>이메일</span><input id="createEmail" class="auth-inp" type="email" autocomplete="username" placeholder="director@example.com" value="' + esc(pre.email || '') + '"></label>'
-        + '<label class="auth-field"><span>비밀번호 (6자 이상)</span><input id="createPw" class="auth-inp" type="password" autocomplete="new-password" placeholder="6자 이상"></label>'
-        + '<label class="auth-field"><span>비밀번호 확인</span><input id="createPw2" class="auth-inp" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></label>'
+      inner += '<form id="personalForm" autocomplete="on">'
+        + '<div class="auth-lead"><b>개인용 시작하기</b> · 초대 코드 없이 내 공간을 새로 만들어요</div>'
+        + '<label class="auth-field"><span>이름 (표시 이름)</span><input id="personalName" class="auth-inp" type="text" placeholder="예: 김하늘" value="' + esc(pre.displayName || '') + '"></label>'
+        + '<label class="auth-field"><span>이메일</span><input id="personalEmail" class="auth-inp" type="email" autocomplete="username" placeholder="teacher@example.com" value="' + esc(pre.email || '') + '"></label>'
+        + '<label class="auth-field"><span>비밀번호 (6자 이상)</span><input id="personalPw" class="auth-inp" type="password" autocomplete="new-password" placeholder="6자 이상"></label>'
+        + '<label class="auth-field"><span>비밀번호 확인</span><input id="personalPw2" class="auth-inp" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></label>'
+        + '<label class="auth-field"><span>공간 이름 <em>(선택)</em></span><input id="personalSpace" class="auth-inp" type="text" placeholder="비워 두면 \'' + esc(personalAcademyName('', pre.displayName || '')) + '\'" value="' + esc(pre.academyName || '') + '"></label>'
         + '<div id="authMsg" class="lock-msg" role="alert">' + esc(opts.msg || '') + '</div>'
-        + '<button type="submit" class="btn btn-sage btn-lg lock-btn" id="createSubmit">원장 계정 만들고 시작</button>'
+        + '<button type="submit" class="btn btn-sage btn-lg lock-btn" id="personalSubmit">내 공간 만들고 시작하기</button>'
         + '</form>'
-        + '<p class="auth-hint">학원을 만들면 이 계정이 <b>원장</b>이 돼요. 그다음 [설정 → 선생님 관리]에서 선생님들을 초대하세요.</p>';
+        + '<p class="auth-hint">초대 코드가 필요 없어요. 내 공간이 따로 만들어지고 <b>내 반·학생·점수</b>는 다른 사람에게 보이지 않아요.</p>';
     }
+
+    inner += '<div class="lock-foot auth-links">'
+      + (tab === 'login' ? '<button type="button" class="linklike" id="btnForgot">비밀번호를 잊었나요?</button><span class="dot-sep">·</span>' : '')
+      + demoLinkHtml() + '</div>';
 
     const host = esc(String(S.url || '').replace(/^https:\/\//, ''));
     authShell(inner, (host ? '연결됨 · ' + host + ' · ' : '') + 'Class Care v' + esc(CFG.appVersion));
@@ -368,26 +385,31 @@
         } catch (err) { setAuthMsg(mapAuthError(err)); busy(btn, false); }
       });
     } else {
-      const form = byId('createForm');
+      const nmEl = byId('personalName');
+      const spEl = byId('personalSpace');
+      if (nmEl && spEl) nmEl.addEventListener('input', function () {
+        spEl.placeholder = '비워 두면 \'' + personalAcademyName('', nmEl.value) + '\'';
+      });
+      const form = byId('personalForm');
       form.addEventListener('submit', async function (e) {
         e.preventDefault();
-        const academyName = ((byId('createAcademy') || {}).value || '').trim();
-        const name = ((byId('createName') || {}).value || '').trim();
-        const email = ((byId('createEmail') || {}).value || '').trim();
-        const pw = (byId('createPw') || {}).value || '';
-        const pw2 = (byId('createPw2') || {}).value || '';
-        if (!academyName) { setAuthMsg('학원 이름을 입력해 주세요.'); return; }
-        if (!name) { setAuthMsg('원장 이름을 입력해 주세요.'); return; }
+        const name = ((byId('personalName') || {}).value || '').trim();
+        const email = ((byId('personalEmail') || {}).value || '').trim();
+        const pw = (byId('personalPw') || {}).value || '';
+        const pw2 = (byId('personalPw2') || {}).value || '';
+        const space = ((byId('personalSpace') || {}).value || '').trim();
+        if (!name) { setAuthMsg('이름을 입력해 주세요.'); return; }
         if (!email) { setAuthMsg('이메일을 입력해 주세요.'); return; }
         if (pw.length < 6) { setAuthMsg('비밀번호는 6자 이상으로 정해 주세요.'); return; }
         if (pw !== pw2) { setAuthMsg('비밀번호 확인이 서로 달라요.'); return; }
-        const btn = byId('createSubmit'); busy(btn, true, '만드는 중…'); setAuthMsg('');
+        const academyName = personalAcademyName(space, name);
+        const btn = byId('personalSubmit'); busy(btn, true, '만드는 중…'); setAuthMsg('');
         try {
-          savePending({ mode: 'create', academyName: academyName, displayName: name });
+          savePending({ mode: 'personal', academyName: space, displayName: name });
           const res = await S.client.auth.signUp({ email: email, password: pw });
           if (res.error) throw res.error;
           if (!res.data || !res.data.session) {
-            renderLoginAuth({ tab: 'login', prefill: { email: email }, msg: '확인 메일을 보냈어요. 메일함의 링크를 누른 뒤 이 화면에서 로그인하면 학원 설정이 이어져요.' });
+            renderLoginAuth({ tab: 'login', prefill: { email: email }, msg: '확인 메일을 보냈어요. 메일함의 링크를 누른 뒤 이 화면에서 로그인하면 내 공간 만들기가 이어져요.' });
             return;
           }
           await createAcademyWithSession(academyName, name);
@@ -400,35 +422,41 @@
   function loadPending() { try { const r = localStorage.getItem(LS_PENDING); return r ? JSON.parse(r) : null; } catch (_) { return null; } }
   function clearPending() { try { localStorage.removeItem(LS_PENDING); } catch (_) {} }
 
-  // ---------- 4.3 로그인은 됐지만 아직 profile 이 없을 때: 원장 학원 만들기 / 초대 코드 합류 ----------
+  // ---------- 4.3 로그인은 됐지만 아직 profile 이 없을 때: 개인용 시작하기(새 공간) / 초대 코드로 합류 ----------
   function renderOnboarding(msg) {
     const pend = loadPending() || {};
-    const email = (S.user && S.user.email) || (S.client && S.client.auth && '');
+    const email = (S.user && S.user.email) || '';
+    const isPersonal = pend.mode === 'personal' || pend.mode === 'create';
+    const preName = isPersonal ? (pend.displayName || '') : '';
     authShell(
-      '<h1 class="lock-title">학원 설정을 마무리해요</h1>'
-      + '<p class="lock-desc"><b>' + esc(email || '') + '</b> 계정으로 로그인했어요.<br>원장이면 새 학원을 만들고, 선생님이면 초대 코드로 합류하세요.</p>'
+      '<h1 class="lock-title">공간 설정을 마무리해요</h1>'
+      + '<p class="lock-desc"><b>' + esc(email || '') + '</b> 계정으로 로그인했어요.<br>혼자 쓰면 <b>개인용</b>으로 새 공간을 만들고, 같은 학원 선생님이면 초대 코드로 합류하세요.</p>'
       + '<div class="auth-onboard">'
-      + '<div class="auth-onboard-box"><h4>① 원장 · 새 학원 만들기</h4>'
-      + '<label class="auth-field"><span>학원 이름</span><input id="obAcademy" class="auth-inp" type="text" placeholder="예: 프라우드 2관학원" value="' + esc(pend.mode === 'create' ? (pend.academyName || '') : '') + '"></label>'
-      + '<label class="auth-field"><span>원장 이름</span><input id="obAdminName" class="auth-inp" type="text" placeholder="예: 박건민" value="' + esc(pend.mode === 'create' ? (pend.displayName || '') : '') + '"></label>'
-      + '<button type="button" class="btn btn-sage auth-block-btn" id="obCreateBtn">학원 만들고 시작</button></div>'
-      + '<div class="auth-onboard-box"><h4>② 선생님 · 초대 코드로 합류</h4>'
+      + '<div class="auth-onboard-box"><h4>① 개인용 시작하기 · 새 공간 만들기</h4>'
+      + '<label class="auth-field"><span>이름 (표시 이름)</span><input id="obAdminName" class="auth-inp" type="text" placeholder="예: 김하늘" value="' + esc(preName) + '"></label>'
+      + '<label class="auth-field"><span>공간 이름 <em>(선택)</em></span><input id="obAcademy" class="auth-inp" type="text" placeholder="비워 두면 \'' + esc(personalAcademyName('', preName)) + '\'" value="' + esc(isPersonal ? (pend.academyName || '') : '') + '"></label>'
+      + '<button type="button" class="btn btn-sage auth-block-btn" id="obCreateBtn">내 공간 만들고 시작하기</button></div>'
+      + '<div class="auth-onboard-box"><h4>② 같은 학원 선생님 · 초대 코드로 합류</h4>'
       + '<label class="auth-field"><span>초대 코드</span><input id="obCode" class="auth-inp code" type="text" spellcheck="false" placeholder="예: CC-7K3M-9QDX" value="' + esc(pend.mode === 'join' ? (pend.code || '') : '') + '"></label>'
       + '<label class="auth-field"><span>선생님 이름</span><input id="obName" class="auth-inp" type="text" placeholder="예: 김하늘" value="' + esc(pend.mode === 'join' ? (pend.displayName || '') : '') + '"></label>'
       + '<button type="button" class="btn btn-navy auth-block-btn" id="obJoinBtn">초대 코드로 합류하기</button></div>'
       + '</div>'
       + '<div id="authMsg" class="lock-msg" role="alert">' + esc(msg || '') + '</div>'
-      + '<div class="lock-foot auth-links"><button type="button" class="linklike" id="obLogout">다른 계정으로 로그인</button></div>'
+      + '<div class="lock-foot auth-links"><button type="button" class="linklike" id="obLogout">다른 계정으로 로그인</button><span class="dot-sep">·</span>' + demoLinkHtml() + '</div>'
     );
 
+    const obNm = byId('obAdminName');
+    const obSp = byId('obAcademy');
+    if (obNm && obSp) obNm.addEventListener('input', function () {
+      obSp.placeholder = '비워 두면 \'' + personalAcademyName('', obNm.value) + '\'';
+    });
     const cb = byId('obCreateBtn');
     cb.addEventListener('click', async function () {
-      const academyName = ((byId('obAcademy') || {}).value || '').trim();
       const name = ((byId('obAdminName') || {}).value || '').trim();
-      if (!academyName) { setAuthMsg('학원 이름을 입력해 주세요.'); return; }
-      if (!name) { setAuthMsg('원장 이름을 입력해 주세요.'); return; }
+      const space = ((byId('obAcademy') || {}).value || '').trim();
+      if (!name) { setAuthMsg('이름을 입력해 주세요.'); return; }
       busy(cb, true, '만드는 중…'); setAuthMsg('');
-      try { await createAcademyWithSession(academyName, name); }
+      try { await createAcademyWithSession(personalAcademyName(space, name), name); }
       catch (err) { setAuthMsg(mapAuthError(err)); busy(cb, false); }
     });
     const jb = byId('obJoinBtn');

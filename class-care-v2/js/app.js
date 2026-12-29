@@ -2511,7 +2511,7 @@
     const wantView = qs.get('view') || (location.hash || '').replace(/^#\/?/, '');
     if (wantView === 'grammar') CC.bootView = 'input';
     bindEvents();
-    // v2.0.0: Supabase 설정 확인 → 로그인/초대 가입/학원 만들기 화면 (supabase-sync.js)
+    // v2.1.0: Supabase 설정 확인 → 로그인/개인용 시작하기/초대 코드로 합류 화면 (supabase-sync.js)
     await CC.sb.bootAuth(qs.get('invite') || '');
   }
 

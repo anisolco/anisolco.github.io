@@ -52,18 +52,18 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 
 /* ============ 잠금 화면 ============ */
 .lock-screen {
-  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   background:
     radial-gradient(900px 500px at 12% 8%, rgba(124, 154, 131, .35), transparent 60%),
     radial-gradient(700px 500px at 92% 96%, rgba(88, 119, 99, .38), transparent 62%),
     linear-gradient(155deg, #17263b 0%, #1f3249 46%, #35514a 100%);
-  padding: 24px; overflow: hidden;
+  padding: 24px; overflow-y: auto; -webkit-overflow-scrolling: touch;
 }
-.lock-deco { position: absolute; border-radius: 50%; filter: blur(2px); pointer-events: none; }
+.lock-deco { position: fixed; border-radius: 50%; filter: blur(2px); pointer-events: none; }
 .lock-deco.d1 { width: 420px; height: 420px; left: -140px; bottom: -160px; background: radial-gradient(circle, rgba(159, 192, 168, .22), transparent 70%); }
 .lock-deco.d2 { width: 520px; height: 520px; right: -200px; top: -200px; background: radial-gradient(circle, rgba(255, 255, 255, .08), transparent 70%); }
 .lock-card {
-  position: relative; width: min(400px, 100%); background: rgba(255, 255, 255, .97); border-radius: 26px; padding: 38px 36px 28px;
+  position: relative; margin-top: auto; width: min(400px, 100%); background: rgba(255, 255, 255, .97); border-radius: 26px; padding: 38px 36px 28px;
   box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .6) inset;
 }
 .lock-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
@@ -81,7 +81,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .lock-btn { width: 100%; margin-top: 10px; }
 .lock-foot { margin-top: 18px; text-align: center; }
 .lock-foot .linklike { font-size: 12.5px; color: var(--muted); }
-.lock-copy { position: relative; margin-top: 22px; font-size: 12px; color: rgba(255, 255, 255, .55); letter-spacing: .02em; }
+.lock-copy { position: relative; margin-top: 22px; margin-bottom: auto; font-size: 12px; color: rgba(255, 255, 255, .55); letter-spacing: .02em; text-align: center; }
 
 /* ============ 브랜드 마크 ============ */
 .brand-mark {
@@ -711,7 +711,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .auth-card { width: min(430px, 100%); padding-top: 34px; }
 .auth-card .lock-desc { margin-bottom: 16px; }
 .auth-tabs { display: flex; gap: 4px; background: var(--sage-lighter); border: 1px solid var(--line-2); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
-.auth-tab { flex: 1; height: 34px; border: none; border-radius: 9px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; padding: 0 4px; transition: .12s; }
+.auth-tab { flex: 1; height: 34px; border: none; border-radius: 9px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; padding: 0 2px; transition: .12s; }
+@media (max-width: 480px) { .auth-tab { font-size: 11px; letter-spacing: -.03em; } }
+.auth-lead { font-size: 12.5px; font-weight: 600; color: var(--sage-deep); background: var(--sage-lighter); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 11px; margin-bottom: 12px; line-height: 1.55; }
+.auth-lead b { color: var(--navy); font-weight: 800; }
+.auth-field em { font-style: normal; font-weight: 600; color: var(--muted-2); }
 .auth-tab:hover { color: var(--navy); }
 .auth-tab.active { background: #fff; color: var(--navy); box-shadow: 0 1px 2px rgba(27,42,65,.12); }
 .auth-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
