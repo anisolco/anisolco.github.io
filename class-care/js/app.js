@@ -582,10 +582,11 @@
     const lesObj = D.getLesson(cid, date);
     const att = { present: 0, late: 0, absent: 0 }, hw = { done: 0, partial: 0, missing: 0 }, w = [], r = [], g = [];
     stu.forEach(function (s) {
-      const rec = D.getRecord(cid, s.id, date); if (!rec) return;
-      if (rec.status && att[rec.status] !== undefined) att[rec.status]++;
-      if (rec.hw && hw[rec.hw] !== undefined) hw[rec.hw]++;
-      if (rec.status !== 'absent') {
+      const rec = D.getRecord(cid, s.id, date) || {};
+      // v1.0.11: 빈칸은 기본 출석(present)·과제 완료(done)로 센다
+      const stK = D.statusOf(rec), hwK = D.hwOf(rec);
+      att[stK]++; hw[hwK]++;
+      if (stK !== 'absent') {
         if (U.isScore(rec.word)) w.push(Number(rec.word));
         if (U.isScore(rec.reading)) r.push(Number(rec.reading));
         if (U.isScore(rec.grammar)) g.push(Number(rec.grammar));
@@ -605,7 +606,7 @@
     if (testBits.length) { bits.push('<span class="sum-sep"></span>'); bits.push(testBits.join('')); }
     const fails = stu.filter(function (s) {
       const rec = D.getRecord(cid, s.id, date);
-      if (!rec || rec.status === 'absent') return false;
+      if (!rec || D.statusOf(rec) === 'absent') return false;
       return D.kinds.some(function (k) { return U.isScore(rec[k]) && Number(rec[k]) < pass; });
     }).length;
     if (fails) bits.push('<span class="sum-chip fail"><i>재시 대상</i> ' + fails + '명</span>');
@@ -899,7 +900,7 @@
       + '</div>';
     h += '<div class="lesson-foot">'
       + '<span class="hint">통과 기준 <b>' + pass + '점</b> · <button type="button" class="linklike" data-act="goto" data-view="manage">반 관리에서 변경</button></span>'
-      + '<span class="hint tip">💡 100점 칸을 클릭하면 비워져요 · 비운 채로 두면 100점 · 입력 후 <kbd>Enter</kbd>로 다음 학생에게!</span>'
+      + '<span class="hint tip">💡 출결·과제는 기본 출석·완료(다르면 클릭) · 100점 칸을 클릭하면 비워져요 · 비운 채로 두면 100점 · <kbd>Enter</kbd>로 다음 학생!</span>'
       + '</div></section>';
 
     if (!stu.length) {
@@ -939,7 +940,8 @@
       + '<th class="col-comment">한마디</th></tr></thead><tbody>';
     stu.forEach(function (s, i) {
       const r = D.getRecord(cid, s.id, date) || {};
-      const stVal = r.status || '', hwVal = r.hw || '';
+      // v1.0.11: 출결·과제는 빈칸이면 기본값(출석·완료)이 선택된 것으로 보인다
+      const stVal = D.statusOf(r), hwVal = D.hwOf(r);
       const absent = stVal === 'absent';
       h += '<tr data-sid="' + s.id + '" data-cid="' + cid + '">'
         + '<td class="col-no">' + (i + 1) + '</td>'
@@ -987,22 +989,28 @@
     D.ensureLesson(cid, date);
     const l = D.getLesson(cid, date);
     const stu = D.classStudents(cid);
-    let blanks = 0, emptyRec = 0;
+    let blanks = 0, defN = 0;
     stu.forEach(function (s) {
       const r = D.getRecord(cid, s.id, date);
-      if (!r || !r.status) { emptyRec++; return; }
-      if (r.status === 'present' || r.status === 'late') {
-        D.kinds.forEach(function (k) { if (D.lessonKindOn(l, k) && !U.isScore(r[k])) blanks++; });
+      if (!r || !r.status || !r.hw) defN++;
+      const st = D.statusOf(r);
+      if (st === 'present' || st === 'late') {
+        D.kinds.forEach(function (k) { if (D.lessonKindOn(l, k) && !U.isScore(r && r[k])) blanks++; });
       }
     });
     let msg = '';
     if (blanks) msg += '출석·지각 학생의 빈 점수 칸 <b>' + blanks + '개</b>는 <b>100점</b>으로 채워 저장할게요.<br>';
-    if (emptyRec) msg += '출결이 비어 있는 학생이 <b>' + emptyRec + '명</b> 있어요(기록 없음으로 남아요).<br>';
+    if (defN) msg += '아직 비어 있는 학생 <b>' + defN + '명</b>은 <b>출석 · 과제 완료</b>로 저장할게요.<br>';
     const progAny = ['progressReading', 'progressGrammar', 'progressWriting', 'wordName', 'readingName', 'grammarName'].some(function (k) { return String(l[k] || '').trim(); });
     if (!(l.topic || '').trim() && !progAny && !(l.homework || '').trim()) msg += '오늘 진도와 숙제 안내가 비어 있어요.<br>';
     msg += '오늘 수업을 마감할까요?';
     const ok = await uiConfirm({ title: '오늘 수업 마감', html: msg, okText: '마감하기' });
     if (!ok) return;
+    stu.forEach(function (s) {
+      const rec = D.ensureRecord(cid, s.id, date);
+      if (!rec.status) rec.status = 'present';
+      if (!rec.hw) rec.hw = 'done';
+    });
     const filled = D.autoFillScore(cid, date);
     stu.forEach(function (s) { D.reconcileRecord(cid, s.id, date); });
     l.closedAt = new Date().toISOString(); l.updatedAt = l.closedAt;
@@ -1163,11 +1171,14 @@
   }
 
   function dailyChips(t, date) {
-    const rec = t.rec || {}; const cls = t.cls; const pass = D.passScore(cls);
+    const rec = t.rec; const cls = t.cls; const pass = D.passScore(cls);
     let out = '';
-    if (rec.status) out += '<span class="pill ' + (rec.status === 'present' ? 'sage' : rec.status === 'late' ? 'amber' : 'red') + '">' + ({ present: '출석', late: '지각', absent: '결석' }[rec.status]) + '</span>';
-    if (rec.hw) out += '<span class="pill ' + (rec.hw === 'done' ? 'sage' : rec.hw === 'partial' ? 'amber' : 'red') + '">과제 ' + ({ done: '완료', partial: '미완', missing: '미제출' }[rec.hw]) + '</span>';
-    if (rec.status !== 'absent') {
+    // v1.0.11: 기록이 있으면 빈칸도 기본값(출석·완료)으로 보여 준다
+    const stK = rec ? D.statusOf(rec) : '';
+    const hwK = rec ? D.hwOf(rec) : '';
+    if (rec) out += '<span class="pill ' + (stK === 'present' ? 'sage' : stK === 'late' ? 'amber' : 'red') + '">' + ({ present: '출석', late: '지각', absent: '결석' }[stK]) + '</span>';
+    if (rec) out += '<span class="pill ' + (hwK === 'done' ? 'sage' : hwK === 'partial' ? 'amber' : 'red') + '">과제 ' + ({ done: '완료', partial: '미완', missing: '미제출' }[hwK]) + '</span>';
+    if (rec && stK !== 'absent') {
       D.kinds.forEach(function (k) {
         if (!U.isScore(rec[k])) return;
         const ok = Number(rec[k]) >= pass;
@@ -1179,7 +1190,7 @@
       if (rt.status === 'passed') out += '<span class="pill sage">' + k + ' ' + rt.passedRound + '차 통과</span>';
       else out += '<span class="pill amber">' + k + ' 재시 중</span>';
     });
-    if (rec.status === 'absent') {
+    if (rec && stK === 'absent') {
       const mk = D.state.makeups.find(function (m) { return m.classId === cls.id && m.studentId === t.student.id && m.absentDate === date; });
       if (mk) out += '<span class="pill ' + (mk.status === 'done' ? 'sage' : 'rose') + '">' + (mk.status === 'done' ? '보강 완료' : mk.scheduledAt ? '보강 예정' : '보강 대기') + '</span>';
     }
@@ -1717,8 +1728,9 @@
         if (!sid || !cid) return;
         const rec = D.ensureRecord(cid, sid, date);
         const v = el.dataset.v;
-        const nowSame = rec.status === v;
-        rec.status = nowSame ? '' : v;
+        // v1.0.11: 빈칸은 출석으로 본다. 같은 버튼을 다시 누르면 기본값(출석)으로 돌아가고, 출석 버튼은 빈칸으로 풀지 않는다.
+        const cur = D.statusOf(rec);
+        rec.status = (cur === v) ? 'present' : v;
         if (rec.status === 'absent') { rec.word = null; rec.reading = null; rec.grammar = null; }
         rec.updatedAt = new Date().toISOString();
         if (rec.status === 'present' || rec.status === 'late') D.autoFillScore(cid, date, sid);
@@ -1730,7 +1742,9 @@
         if (!sid || !cid) return;
         const rec = D.ensureRecord(cid, sid, date);
         const v = el.dataset.v;
-        rec.hw = rec.hw === v ? '' : v;
+        // v1.0.11: 빈칸은 완료로 본다. 같은 버튼을 다시 누르면 기본값(완료)으로, 완료 버튼은 빈칸으로 풀지 않는다.
+        const cur = D.hwOf(rec);
+        rec.hw = (cur === v) ? 'done' : v;
         rec.updatedAt = new Date().toISOString();
         touch(); render(); return;
       }

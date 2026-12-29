@@ -241,7 +241,7 @@
     const prof = (CC.session && CC.session.profile) || {};
     const acad = (CC.session && CC.session.academy) || {};
     const isAdmin = !!(CC.session && CC.session.role === 'admin');
-    const roleTxt = isAdmin ? '원장' : '선생님';
+    const roleTxt = isAdmin ? '중등 담당선생님' : '선생님';
     const teacherNm = prof.display_name || st.settings.teacherName || '선생님';
     sf.innerHTML = '<div class="side-user"><span class="side-user-name">' + U.esc(teacherNm) + '</span> <span class="role-badge ' + (isAdmin ? 'admin' : 'teacher') + '">' + roleTxt + '</span></div>'
       + '<div class="side-academy">' + U.esc(acad.name || st.settings.academyName || '') + '</div>'
@@ -482,10 +482,11 @@
     const lesObj = D.getLesson(cid, date);
     const att = { present: 0, late: 0, absent: 0 }, hw = { done: 0, partial: 0, missing: 0 }, w = [], r = [], g = [];
     stu.forEach(function (s) {
-      const rec = D.getRecord(cid, s.id, date); if (!rec) return;
-      if (rec.status && att[rec.status] !== undefined) att[rec.status]++;
-      if (rec.hw && hw[rec.hw] !== undefined) hw[rec.hw]++;
-      if (rec.status !== 'absent') {
+      const rec = D.getRecord(cid, s.id, date) || {};
+      // v2.1.1: 빈칸은 기본 출석(present)·과제 완료(done)로 센다
+      const stK = D.statusOf(rec), hwK = D.hwOf(rec);
+      att[stK]++; hw[hwK]++;
+      if (stK !== 'absent') {
         if (U.isScore(rec.word)) w.push(Number(rec.word));
         if (U.isScore(rec.reading)) r.push(Number(rec.reading));
         if (U.isScore(rec.grammar)) g.push(Number(rec.grammar));
@@ -505,7 +506,7 @@
     if (testBits.length) { bits.push('<span class="sum-sep"></span>'); bits.push(testBits.join('')); }
     const fails = stu.filter(function (s) {
       const rec = D.getRecord(cid, s.id, date);
-      if (!rec || rec.status === 'absent') return false;
+      if (!rec || D.statusOf(rec) === 'absent') return false;
       return D.kinds.some(function (k) { return U.isScore(rec[k]) && Number(rec[k]) < pass; });
     }).length;
     if (fails) bits.push('<span class="sum-chip fail"><i>재시 대상</i> ' + fails + '명</span>');
@@ -799,7 +800,7 @@
       + '</div>';
     h += '<div class="lesson-foot">'
       + '<span class="hint">통과 기준 <b>' + pass + '점</b> · <button type="button" class="linklike" data-act="goto" data-view="manage">반 관리에서 변경</button></span>'
-      + '<span class="hint tip">💡 100점 칸을 클릭하면 비워져요 · 비운 채로 두면 100점 · 입력 후 <kbd>Enter</kbd>로 다음 학생에게!</span>'
+      + '<span class="hint tip">💡 출결·과제는 기본 출석·완료(다르면 클릭) · 100점 칸을 클릭하면 비워져요 · 비운 채로 두면 100점 · <kbd>Enter</kbd>로 다음 학생!</span>'
       + '</div></section>';
 
     if (!stu.length) {
@@ -839,7 +840,8 @@
       + '<th class="col-comment">한마디</th></tr></thead><tbody>';
     stu.forEach(function (s, i) {
       const r = D.getRecord(cid, s.id, date) || {};
-      const stVal = r.status || '', hwVal = r.hw || '';
+      // v2.1.1: 출결·과제는 빈칸이면 기본값(출석·완료)이 선택된 것으로 보인다
+      const stVal = D.statusOf(r), hwVal = D.hwOf(r);
       const absent = stVal === 'absent';
       h += '<tr data-sid="' + s.id + '" data-cid="' + cid + '">'
         + '<td class="col-no">' + (i + 1) + '</td>'
@@ -887,22 +889,28 @@
     D.ensureLesson(cid, date);
     const l = D.getLesson(cid, date);
     const stu = D.classStudents(cid);
-    let blanks = 0, emptyRec = 0;
+    let blanks = 0, defN = 0;
     stu.forEach(function (s) {
       const r = D.getRecord(cid, s.id, date);
-      if (!r || !r.status) { emptyRec++; return; }
-      if (r.status === 'present' || r.status === 'late') {
-        D.kinds.forEach(function (k) { if (D.lessonKindOn(l, k) && !U.isScore(r[k])) blanks++; });
+      if (!r || !r.status || !r.hw) defN++;
+      const st = D.statusOf(r);
+      if (st === 'present' || st === 'late') {
+        D.kinds.forEach(function (k) { if (D.lessonKindOn(l, k) && !U.isScore(r && r[k])) blanks++; });
       }
     });
     let msg = '';
     if (blanks) msg += '출석·지각 학생의 빈 점수 칸 <b>' + blanks + '개</b>는 <b>100점</b>으로 채워 저장할게요.<br>';
-    if (emptyRec) msg += '출결이 비어 있는 학생이 <b>' + emptyRec + '명</b> 있어요(기록 없음으로 남아요).<br>';
+    if (defN) msg += '아직 비어 있는 학생 <b>' + defN + '명</b>은 <b>출석 · 과제 완료</b>로 저장할게요.<br>';
     const progAny = ['progressReading', 'progressGrammar', 'progressWriting', 'wordName', 'readingName', 'grammarName'].some(function (k) { return String(l[k] || '').trim(); });
     if (!(l.topic || '').trim() && !progAny && !(l.homework || '').trim()) msg += '오늘 진도와 숙제 안내가 비어 있어요.<br>';
     msg += '오늘 수업을 마감할까요?';
     const ok = await uiConfirm({ title: '오늘 수업 마감', html: msg, okText: '마감하기' });
     if (!ok) return;
+    stu.forEach(function (s) {
+      const rec = D.ensureRecord(cid, s.id, date);
+      if (!rec.status) rec.status = 'present';
+      if (!rec.hw) rec.hw = 'done';
+    });
     const filled = D.autoFillScore(cid, date);
     stu.forEach(function (s) { D.reconcileRecord(cid, s.id, date); });
     l.closedAt = new Date().toISOString(); l.updatedAt = l.closedAt;
@@ -1080,11 +1088,14 @@
   }
 
   function dailyChips(t, date) {
-    const rec = t.rec || {}; const cls = t.cls; const pass = D.passScore(cls);
+    const rec = t.rec; const cls = t.cls; const pass = D.passScore(cls);
     let out = '';
-    if (rec.status) out += '<span class="pill ' + (rec.status === 'present' ? 'sage' : rec.status === 'late' ? 'amber' : 'red') + '">' + ({ present: '출석', late: '지각', absent: '결석' }[rec.status]) + '</span>';
-    if (rec.hw) out += '<span class="pill ' + (rec.hw === 'done' ? 'sage' : rec.hw === 'partial' ? 'amber' : 'red') + '">과제 ' + ({ done: '완료', partial: '미완', missing: '미제출' }[rec.hw]) + '</span>';
-    if (rec.status !== 'absent') {
+    // v2.1.1: 기록이 있으면 빈칸도 기본값(출석·완료)으로 보여 준다
+    const stK = rec ? D.statusOf(rec) : '';
+    const hwK = rec ? D.hwOf(rec) : '';
+    if (rec) out += '<span class="pill ' + (stK === 'present' ? 'sage' : stK === 'late' ? 'amber' : 'red') + '">' + ({ present: '출석', late: '지각', absent: '결석' }[stK]) + '</span>';
+    if (rec) out += '<span class="pill ' + (hwK === 'done' ? 'sage' : hwK === 'partial' ? 'amber' : 'red') + '">과제 ' + ({ done: '완료', partial: '미완', missing: '미제출' }[hwK]) + '</span>';
+    if (rec && stK !== 'absent') {
       D.kinds.forEach(function (k) {
         if (!U.isScore(rec[k])) return;
         const ok = Number(rec[k]) >= pass;
@@ -1096,7 +1107,7 @@
       if (rt.status === 'passed') out += '<span class="pill sage">' + k + ' ' + rt.passedRound + '차 통과</span>';
       else out += '<span class="pill amber">' + k + ' 재시 중</span>';
     });
-    if (rec.status === 'absent') {
+    if (rec && stK === 'absent') {
       const mk = D.state.makeups.find(function (m) { return m.classId === cls.id && m.studentId === t.student.id && m.absentDate === date; });
       if (mk) out += '<span class="pill ' + (mk.status === 'done' ? 'sage' : 'rose') + '">' + (mk.status === 'done' ? '보강 완료' : mk.scheduledAt ? '보강 예정' : '보강 대기') + '</span>';
     }
@@ -1538,8 +1549,8 @@
 
   function teacherAdminHtml() {
     const ad = S.admin || {};
-    let h = '<section class="card set-card" id="teacherAdminCard"><div class="card-head"><h3>선생님 관리 <em class="opt">원장 전용</em></h3><span class="pill neutral">계정 ' + (ad.teachers ? ad.teachers.length : 0) + '개</span></div>'
-      + '<p class="set-desc">선생님은 이메일로 직접 가입하고, 원장이 만든 <b>일회용 초대 코드</b>로 합류해요. 초대 코드에 <b>배정한 반</b>만 그 선생님에게 보이고 다른 반·학생은 열람·수정할 수 없어요. (데이터베이스 RLS 로 강제)</p>';
+    let h = '<section class="card set-card" id="teacherAdminCard"><div class="card-head"><h3>선생님 관리 <em class="opt">중등 담당선생님 전용</em></h3><span class="pill neutral">계정 ' + (ad.teachers ? ad.teachers.length : 0) + '개</span></div>'
+      + '<p class="set-desc">선생님은 이메일로 직접 가입하고, 중등 담당선생님이 만든 <b>일회용 초대 코드</b>로 합류해요. 초대 코드에 <b>배정한 반</b>만 그 선생님에게 보이고 다른 반·학생은 열람·수정할 수 없어요. (데이터베이스 RLS 로 강제)</p>';
     if (ad.error) h += '<div class="set-note warn">불러오지 못했어요: ' + U.esc(ad.error) + '</div>';
     if (!ad.loaded) {
       h += '<div class="set-row"><span class="hint">' + (ad.loading ? '불러오는 중…' : '선생님 목록을 불러오는 중이에요.') + '</span><button type="button" class="btn btn-outline btn-sm" data-act="admin-refresh">↻ 새로고침</button></div></section>';
@@ -1555,7 +1566,7 @@
       h += '<div class="teacher-list">';
       invs.forEach(function (iv) {
         const cnames = (iv.class_ids || []).map(classNameById).filter(Boolean);
-        const roleTxt = iv.role === 'admin' ? '원장' : '선생님';
+        const roleTxt = iv.role === 'admin' ? '중등 담당선생님' : '선생님';
         const exp = iv.expires_at ? U.relTime(iv.expires_at) + ' 만료' : '만료 없음';
         const link = S.appBaseUrl() + '?invite=' + encodeURIComponent(iv.code);
         h += '<div class="teacher-row"><div class="teacher-main"><b class="invite-code">' + U.esc(iv.code) + '</b> <span class="role-badge ' + (iv.role === 'admin' ? 'admin' : 'teacher') + '">' + roleTxt + '</span>'
@@ -1575,7 +1586,7 @@
       const assigns = (ad.assignments || []).filter(function (a) { return a.teacher_id === t.id; }).map(function (a) { return a.class_id; });
       const cnames = assigns.map(classNameById).filter(Boolean);
       h += '<div class="teacher-row' + (t.active ? '' : ' inactive') + '"><div class="teacher-main"><b>' + U.esc(t.display_name || '(이름 없음)') + '</b>'
-        + ' <span class="role-badge ' + (isAdminT ? 'admin' : 'teacher') + '">' + (isAdminT ? '원장' : '선생님') + '</span>'
+        + ' <span class="role-badge ' + (isAdminT ? 'admin' : 'teacher') + '">' + (isAdminT ? '중등 담당선생님' : '선생님') + '</span>'
         + (isMe ? ' <span class="pill neutral">나</span>' : '') + (t.active ? '' : ' <span class="pill red">비활성</span>')
         + '<div class="teacher-sub">' + U.esc(t.email || '') + ' · ' + (isAdminT ? '학원 전체 열람' : (cnames.length ? '배정 반: ' + U.esc(cnames.join(', ')) : '배정된 반 없음')) + '</div></div>'
         + '<div class="teacher-actions">'
@@ -1600,13 +1611,13 @@
     // 학원 정보
     h += '<section class="card set-card"><div class="card-head"><h3>학원 정보</h3><span class="pill neutral">리포트 서명에 사용</span></div>'
       + '<div class="set-grid">'
-      + '<label class="field"><span>학원 이름' + (isAdmin ? '' : ' <em>(원장만 변경)</em>') + '</span><input type="text" data-field="settings.academyName" value="' + U.esc(set.academyName || '') + '" placeholder="예: 프라우드 2관학원"' + (isAdmin ? '' : ' disabled') + '></label>'
+      + '<label class="field"><span>학원 이름' + (isAdmin ? '' : ' <em>(중등 담당선생님만 변경)</em>') + '</span><input type="text" data-field="settings.academyName" value="' + U.esc(set.academyName || '') + '" placeholder="예: 프라우드 2관학원"' + (isAdmin ? '' : ' disabled') + '></label>'
       + '<label class="field"><span>내 이름 (선생님 이름)</span><input type="text" data-field="settings.teacherName" value="' + U.esc(set.teacherName || '') + '" placeholder="예: 박건민"></label>'
       + '</div>'
-      + '<div class="set-row"><span class="hint">다음 숙제 안내의 <b>기본 양식</b>을 고쳐 저장해 둘 수 있어요.' + (isAdmin ? ' (학원 공통 양식)' : ' (내 양식 — 원장 공통 양식 위에 적용)') + '</span><button type="button" class="btn btn-outline btn-sm" data-act="hw-template-edit">양식 편집</button></div></section>';
+      + '<div class="set-row"><span class="hint">다음 숙제 안내의 <b>기본 양식</b>을 고쳐 저장해 둘 수 있어요.' + (isAdmin ? ' (학원 공통 양식)' : ' (내 양식 — 중등 담당선생님 공통 양식 위에 적용)') + '</span><button type="button" class="btn btn-outline btn-sm" data-act="hw-template-edit">양식 편집</button></div></section>';
 
     // 계정 · 로그인
-    h += '<section class="card set-card"><div class="card-head"><h3>계정 · 로그인</h3><span class="pill ' + (isAdmin ? 'sage' : 'blue') + '">' + (isAdmin ? '원장' : '선생님') + '</span></div>'
+    h += '<section class="card set-card"><div class="card-head"><h3>계정 · 로그인</h3><span class="pill ' + (isAdmin ? 'sage' : 'blue') + '">' + (isAdmin ? '중등 담당선생님' : '선생님') + '</span></div>'
       + '<div class="set-row"><span class="kv">이메일 <b>' + U.esc(prof.email || (CC.session && CC.session.user && CC.session.user.email) || '') + '</b></span><span class="kv">학원 <b>' + U.esc(acad.name || set.academyName || '') + '</b></span></div>'
       + '<div class="set-row"><button type="button" class="btn btn-outline btn-sm" data-act="account-reset-pw">✉ 비밀번호 재설정 메일 받기</button><button type="button" class="btn btn-ghost btn-sm" data-act="logout">↪ 로그아웃</button><span id="pwResetMsg" class="pin-msg"></span></div>'
       + '<div class="set-row"><label class="field inline"><span>자동 로그아웃</span><select data-change="autoLock" class="mini-select">'
@@ -1642,7 +1653,7 @@
         + '<div class="set-note">💡 알림톡 템플릿 변수: <code>#{학생명}</code> <code>#{반}</code> <code>#{학원명}</code> <code>#{선생님}</code> <code>#{내용}</code> <code>#{링크}</code> — 리포트 화면의 [💛 카톡 알림톡] 버튼에서 받는 분 연락처를 확인하고 미리보기·테스트할 수 있어요.</div></section>';
     } else {
       h += '<section class="card set-card"><div class="card-head"><h3>카카오 알림톡 연동 <em class="opt">선택</em></h3><span class="pill sage">미리보기 · 테스트 모드</span></div>'
-        + '<p class="set-desc">카카오 알림톡 설정은 <b>원장</b>이 바꿀 수 있어요. 리포트 화면의 [💛 카톡 알림톡] 버튼으로 미리보기·테스트는 누구나 사용할 수 있어요.</p></section>';
+        + '<p class="set-desc">카카오 알림톡 설정은 <b>중등 담당선생님</b>이 바꿀 수 있어요. 리포트 화면의 [💛 카톡 알림톡] 버튼으로 미리보기·테스트는 누구나 사용할 수 있어요.</p></section>';
     }
 
     // 데이터
@@ -1665,7 +1676,7 @@
       + '<li><b>결석</b>으로 표시하면 <b>보강 대기</b>에 자동 등록돼요.</li>'
       + '<li><b>문법</b> 점수는 <b>수업 입력 → 테스트 → 문법</b> 칸에 이름을 적고 입력하면 <b>월간 리포트</b>와 <b>재시</b>에 자동으로 들어가요. (별도 문법 시험 메뉴는 없어요)</li>'
       + '<li><b>학부모 리포트</b>는 한 달에 한 번 보내는 <b>월간 리포트</b>가 기본이에요. [카톡용 문구+링크 복사]를 누르면 그 달의 단어·리딩·문법 테스트 점수 목록, 출결·과제, 재시·보강 이력, 수업 진도가 문구와 함께 복사되고, 링크를 받은 학부모님은 가입 없이 그 학생 리포트만 볼 수 있어요. (리포트 링크는 <b>report_tokens</b> 토큰으로 열리고 180일 뒤 만료돼요)</li>'
-      + '<li><b>선생님 초대</b>(원장): 설정 → 선생님 관리 → [＋ 초대 코드 만들기]에서 반을 고르고 코드를 만들어 선생님께 보내면, 선생님이 그 코드로 가입해 <b>배정된 반만</b> 보며 함께 입력해요.</li>'
+      + '<li><b>선생님 초대</b>(중등 담당선생님): 설정 → 선생님 관리 → [＋ 초대 코드 만들기]에서 반을 고르고 코드를 만들어 선생님께 보내면, 선생님이 그 코드로 가입해 <b>배정된 반만</b> 보며 함께 입력해요.</li>'
       + '<li>다른 선생님이 같은 반을 입력하면 <b>실시간</b>으로 화면이 갱신돼요. 내가 입력 중인 칸은 입력을 마치고 나가면 최신 내용이 반영돼요.</li>'
       + '</ul></section>';
 
@@ -1708,8 +1719,9 @@
         if (!sid || !cid) return;
         const rec = D.ensureRecord(cid, sid, date);
         const v = el.dataset.v;
-        const nowSame = rec.status === v;
-        rec.status = nowSame ? '' : v;
+        // v2.1.1: 빈칸은 출석으로 본다. 같은 버튼을 다시 누르면 기본값(출석)으로 돌아가고, 출석 버튼은 빈칸으로 풀지 않는다.
+        const cur = D.statusOf(rec);
+        rec.status = (cur === v) ? 'present' : v;
         if (rec.status === 'absent') { rec.word = null; rec.reading = null; rec.grammar = null; }
         rec.updatedAt = new Date().toISOString();
         if (rec.status === 'present' || rec.status === 'late') D.autoFillScore(cid, date, sid);
@@ -1721,7 +1733,9 @@
         if (!sid || !cid) return;
         const rec = D.ensureRecord(cid, sid, date);
         const v = el.dataset.v;
-        rec.hw = rec.hw === v ? '' : v;
+        // v2.1.1: 빈칸은 완료로 본다. 같은 버튼을 다시 누르면 기본값(완료)으로, 완료 버튼은 빈칸으로 풀지 않는다.
+        const cur = D.hwOf(rec);
+        rec.hw = (cur === v) ? 'done' : v;
         rec.updatedAt = new Date().toISOString();
         touch(); render(); return;
       }
@@ -2203,7 +2217,7 @@
   // 원장 전용: v1.0.10 JSON 백업을 Supabase 표에 중복 없이 합친다
   async function importV1File(file) {
     try {
-      if (!CC.session || CC.session.role !== 'admin') { toast('기존 v1 데이터 가져오기는 원장만 할 수 있어요.', 'warn'); return; }
+      if (!CC.session || CC.session.role !== 'admin') { toast('기존 v1 데이터 가져오기는 중등 담당선생님만 할 수 있어요.', 'warn'); return; }
       const text = await file.text();
       const obj = JSON.parse(text);
       if (!obj || !Array.isArray(obj.classes) || !Array.isArray(obj.students)) throw new Error('v1 백업 형식이 맞지 않아요');
@@ -2221,7 +2235,7 @@
   }
 
   async function resetAll() {
-    if (!CC.session || CC.session.role !== 'admin') { toast('원장만 초기화할 수 있어요.', 'warn'); return; }
+    if (!CC.session || CC.session.role !== 'admin') { toast('중등 담당선생님만 초기화할 수 있어요.', 'warn'); return; }
     const ok = await uiConfirm({ title: '모든 데이터 초기화', html: '학원의 모든 반·학생·기록·재시·보강·리포트를 <b>Supabase 에서 삭제하고 빈 상태로</b> 되돌릴까요?<br>되돌릴 수 없어요. 먼저 [JSON 백업]을 받아 두시길 권해요.', okText: '모두 삭제', danger: true });
     if (!ok) return;
     try {
@@ -2244,7 +2258,7 @@
       wide: true,
       html: '<p>일회용 초대 코드를 만들어 선생님께 보내세요. 선생님은 그 코드로 직접 가입하고, <b>배정된 반만</b> 보며 함께 입력해요.</p>'
         + '<div class="set-grid">'
-        + '<label class="field"><span>권한</span><select id="invRole" class="mini-select"><option value="teacher">선생님 (배정된 반만)</option><option value="admin">원장 (학원 전체)</option></select></label>'
+        + '<label class="field"><span>권한</span><select id="invRole" class="mini-select"><option value="teacher">선생님 (배정된 반만)</option><option value="admin">중등 담당선생님 (학원 전체)</option></select></label>'
         + '<label class="field"><span>유효 기간</span><select id="invDays" class="mini-select"><option value="1">1일</option><option value="7" selected>7일</option><option value="30">30일</option><option value="0">무기한 (직접 지울 때까지)</option></select></label>'
         + '</div>'
         + '<div class="field"><span>함께 배정할 반 <em>(선생님 권한일 때만 적용 · 나중에 바꿀 수 있어요)</em></span><div class="check-list" id="invClasses">' + clsHtml + '</div></div>'
@@ -2278,7 +2292,7 @@
     openModal({
       title: '🎉 초대 코드가 만들어졌어요',
       html: '<div class="invite-box"><div class="invite-code-big">' + U.esc(inv.code) + '</div>'
-        + '<div class="muted small">' + (inv.role === 'admin' ? '원장 권한 · 학원 전체 열람' : '선생님 권한 · 배정 반: ' + U.esc(cnames.join(', ') || '없음')) + ' · ' + (inv.expires_at ? U.fmtDateKo(String(inv.expires_at).slice(0, 10), true) + '까지' : '직접 지울 때까지') + '</div></div>'
+        + '<div class="muted small">' + (inv.role === 'admin' ? '중등 담당선생님 권한 · 학원 전체 열람' : '선생님 권한 · 배정 반: ' + U.esc(cnames.join(', ') || '없음')) + ' · ' + (inv.expires_at ? U.fmtDateKo(String(inv.expires_at).slice(0, 10), true) + '까지' : '직접 지울 때까지') + '</div></div>'
         + '<p>선생님께 아래 <b>초대 링크</b>를 보내면 가입 화면에 코드가 자동으로 채워져요.</p>'
         + '<textarea class="bulk-ta" rows="3" readonly style="font-size:12px;word-break:break-all">' + U.esc(link) + '</textarea>'
         + '<p class="muted small">링크를 받은 사람은 누구나 이 학원에 합류할 수 있어요. 학부모·외부에 공유하지 말고 선생님께만 보내 주세요. 한 번 사용하면 코드는 끝나요.</p>',

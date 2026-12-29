@@ -112,6 +112,16 @@
     },
 
     getRecord: function (cid, sid, date) { return ((S.state && S.state.records) || {})[recKey(cid, sid, date)] || null; },
+    // v1.0.11: 출결·과제 기본값 — 아직 입력하지 않은 빈칸은 출석(present)·완료(done)로 본다.
+    //   저장된 지각·결석·미완·미제출은 그대로 유지한다.
+    statusOf: function (r) {
+      const v = r && r.status;
+      return (v === 'present' || v === 'late' || v === 'absent') ? v : 'present';
+    },
+    hwOf: function (r) {
+      const v = r && r.hw;
+      return (v === 'done' || v === 'partial' || v === 'missing') ? v : 'done';
+    },
     ensureRecord: function (cid, sid, date) {
       const st = S.state, k = recKey(cid, sid, date);
       if (!st.records[k]) {
@@ -137,7 +147,7 @@
       const r = st.records[recKey(cid, sid, date)];
       const l = st.lessons[lessonKey(cid, date)] || null;
       const pass = S.passScore(cls);
-      const attended = !!(r && (r.status === 'present' || r.status === 'late' || (!r.status && (U.isScore(r.word) || U.isScore(r.reading) || U.isScore(r.grammar)))));
+      const attended = !!(r && S.statusOf(r) !== 'absent');
 
       S.kinds.forEach(function (kind) {
         const enabled = S.lessonKindOn(l, kind);
@@ -205,7 +215,7 @@
         if (onlyStudentId && stu.id !== onlyStudentId) return;
         const r = st.records[recKey(cid, stu.id, date)];
         if (!r) return;
-        if (!(r.status === 'present' || r.status === 'late')) return;
+        if (S.statusOf(r) === 'absent') return;
         let changed = false;
         S.kinds.forEach(function (kind) {
           if (S.lessonKindOn(l, kind) && !U.isScore(r[kind])) { r[kind] = 100; filled++; changed = true; }
@@ -223,7 +233,7 @@
       if (!cls) return false;
       const l = st.lessons[lessonKey(cid, date)] || null;
       const r = st.records[recKey(cid, sid, date)];
-      if (!r || !(r.status === 'present' || r.status === 'late')) return false;
+      if (!r || S.statusOf(r) === 'absent') return false;
       const enabled = S.lessonKindOn(l, kind);
       if (!enabled || U.isScore(r[kind])) return false;
       r[kind] = 100;
@@ -334,9 +344,9 @@
       const hw = { done: 0, partial: 0, missing: 0 };
       const word = [], reading = [], grammarDaily = [];
       recs.forEach(function (r) {
-        if (r.status && att[r.status] !== undefined) att[r.status]++;
-        if (r.hw && hw[r.hw] !== undefined) hw[r.hw]++;
-        if (r.status !== 'absent') {
+        const stK = S.statusOf(r), hwK = S.hwOf(r);
+        att[stK]++; hw[hwK]++;
+        if (stK !== 'absent') {
           if (U.isScore(r.word)) word.push({ date: r.date, score: Number(r.word) });
           if (U.isScore(r.reading)) reading.push({ date: r.date, score: Number(r.reading) });
           // v1.0.10: 수업별 문법 테스트(수업 입력 → 테스트 → 문법) 점수.
@@ -445,7 +455,7 @@
         const rep = st.reports[repKey(r.classId, r.studentId, r.date)];
         log.push([
           r.date, U.WEEK_KO[U.dow(r.date)], c.name, s.name,
-          STATUS_KO[r.status] || '', HW_KO[r.hw] || '',
+          STATUS_KO[S.statusOf(r)] || '', HW_KO[S.hwOf(r)] || '',
           U.isScore(r.word) ? Number(r.word) : '', U.isScore(r.reading) ? Number(r.reading) : '', U.isScore(r.grammar) ? Number(r.grammar) : '',
           rtTxt, mkTxt, r.comment || '',
           S.lessonProgressText(l), (l && l.homework) || '', (rep && rep.sent) ? '발송' : ''

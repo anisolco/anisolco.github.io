@@ -61,20 +61,23 @@
     lines.push('✅ ' + name + ' 학생 오늘 기록');
 
     let anyRec = false, retestOpen = false, hasAbsent = false, hasMissingHw = false, isLate = false;
+    // v1.0.11: 기록이 있는데 칸이 비어 있으면 기본값(출석·완료)으로 적는다
+    const stK = rec ? S.statusOf(rec) : '';
+    const hwK = rec ? S.hwOf(rec) : '';
 
-    if (rec && rec.status) {
+    if (rec) {
       anyRec = true;
-      lines.push('· 출결 : ' + (STATUS_KO[rec.status] || rec.status));
-      if (rec.status === 'late') isLate = true;
-      if (rec.status === 'absent') hasAbsent = true;
+      lines.push('· 출결 : ' + (STATUS_KO[stK] || stK));
+      if (stK === 'late') isLate = true;
+      if (stK === 'absent') hasAbsent = true;
     }
-    if (rec && rec.hw) {
+    if (rec) {
       anyRec = true;
-      if (rec.hw === 'done') lines.push('· 과제 : 완료 (꼼꼼하게 잘해왔어요!)');
-      else if (rec.hw === 'partial') lines.push('· 과제 : 일부 완료 — 조금만 더 신경 써 주시면 좋겠어요.');
+      if (hwK === 'done') lines.push('· 과제 : 완료 (꼼꼼하게 잘해왔어요!)');
+      else if (hwK === 'partial') lines.push('· 과제 : 일부 완료 — 조금만 더 신경 써 주시면 좋겠어요.');
       else { lines.push('· 과제 : 미제출 — 다음 시간까지 꼭 챙겨올 수 있도록 격려 부탁드려요.'); hasMissingHw = true; }
     }
-    if (rec && rec.status !== 'absent') {
+    if (rec && stK !== 'absent') {
       // 이름을 적은(시행한) 테스트 점수만 들어간다 — 빈 칸은 점수가 생기지 않으므로 어느 것도 출력되지 않는다
       [['word', wordLabel], ['reading', readingLabel], ['grammar', grammarLabel]].forEach(function (p) {
         const kind = p[0], label = p[1];

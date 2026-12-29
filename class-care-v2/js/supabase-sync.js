@@ -191,8 +191,8 @@
     if (m.indexOf('unable to validate email') >= 0 || m.indexOf('invalid email') >= 0 || m.indexOf('email address is invalid') >= 0) return '이메일 주소 형식을 확인해 주세요.';
     if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0 || m.indexOf('over_email_send_rate_limit') >= 0) return '요청이 잠시 제한됐어요. 1분 뒤 다시 시도해 주세요.';
     if (m.indexOf('invalid_code') >= 0) return '초대 코드가 맞지 않아요. 코드를 다시 확인해 주세요.';
-    if (m.indexOf('code_used') >= 0) return '이미 사용된 초대 코드예요. 원장님께 새 코드를 받아 주세요.';
-    if (m.indexOf('code_expired') >= 0) return '초대 코드가 만료됐어요. 원장님께 새 코드를 받아 주세요.';
+    if (m.indexOf('code_used') >= 0) return '이미 사용된 초대 코드예요. 중등 담당선생님께 새 코드를 받아 주세요.';
+    if (m.indexOf('code_expired') >= 0) return '초대 코드가 만료됐어요. 중등 담당선생님께 새 코드를 받아 주세요.';
     if (m.indexOf('already_profile') >= 0) return '이미 공간에 연결된 계정이에요.';
     if (m.indexOf('academy_name_required') >= 0) return '공간 이름을 입력해 주세요.';
     if (m.indexOf('weak_password') >= 0) return '비밀번호는 6자 이상으로 정해 주세요.';
@@ -532,7 +532,7 @@
     if (pres.data.active === false) {
       try { await S.client.auth.signOut(); } catch (_) {}
       S.user = null;
-      renderLoginAuth({ msg: '비활성화된 계정이에요. 원장님께 문의해 주세요.' });
+      renderLoginAuth({ msg: '비활성화된 계정이에요. 중등 담당선생님께 문의해 주세요.' });
       return false;
     }
     const ares = await S.client.from('academies').select('*').eq('id', pres.data.academy_id).single();
@@ -1437,7 +1437,7 @@
 
   // 원장 전용: 학원 전체 데이터 비우기
   S.resetAcademyData = async function () {
-    if (!S.profile || S.profile.role !== 'admin') throw new Error('원장만 초기화할 수 있어요.');
+    if (!S.profile || S.profile.role !== 'admin') throw new Error('중등 담당선생님만 초기화할 수 있어요.');
     const order = ['report_states', 'report_tokens', 'retests', 'makeups', 'records', 'grammar_exams', 'lessons', 'students', 'classes'];
     for (let i = 0; i < order.length; i++) {
       const t = order[i];
@@ -1487,7 +1487,7 @@
   }
 
   S.createInvite = async function (opts) {
-    if (!S.profile || S.profile.role !== 'admin') throw new Error('원장만 초대 코드를 만들 수 있어요.');
+    if (!S.profile || S.profile.role !== 'admin') throw new Error('중등 담당선생님만 초대 코드를 만들 수 있어요.');
     opts = opts || {};
     const role = opts.role === 'admin' ? 'admin' : 'teacher';
     let classIds = (opts.classIds || []).filter(function (c) { return U.isUuid(c); });
@@ -1516,7 +1516,7 @@
   };
 
   S.assignTeacherClasses = async function (teacherId, classIds) {
-    if (!S.profile || S.profile.role !== 'admin') throw new Error('원장만 반을 배정할 수 있어요.');
+    if (!S.profile || S.profile.role !== 'admin') throw new Error('중등 담당선생님만 반을 배정할 수 있어요.');
     const wanted = (classIds || []).filter(function (c) { return U.isUuid(c); });
     const curIds = (S.admin.assignments || []).filter(function (a) { return a.teacher_id === teacherId; }).map(function (a) { return a.class_id; });
     const toAdd = wanted.filter(function (c) { return curIds.indexOf(c) < 0; });
@@ -1534,7 +1534,7 @@
   };
 
   S.setTeacherActive = async function (teacherId, active) {
-    if (!S.profile || S.profile.role !== 'admin') throw new Error('원장만 변경할 수 있어요.');
+    if (!S.profile || S.profile.role !== 'admin') throw new Error('중등 담당선생님만 변경할 수 있어요.');
     if (teacherId === S.profile.id) throw new Error('내 계정은 비활성화할 수 없어요.');
     const res = await S.client.from('profiles').update({ active: !!active }).eq('id', teacherId).select().single();
     if (res.error) throw res.error;
