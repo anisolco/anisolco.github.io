@@ -556,8 +556,10 @@
   // v1.0.9: 숙제 기본 양식 편집 — 기본 양식은 안이솔 님 원문(단어·리딩·문법 + 테스트),
   // 선생님이 [양식 편집]에서 고쳐 저장한 값은 state.settings.hwTemplate 에 저장한다.
   // 비어 있거나 없으면 항상 기본 양식을 쓴다.
-  // v2.1.6: 영작 p. 추가 — 기본 양식에 '4. 영작' 칸을 넣되, 영작 p. 값을 비워 두면 그 칸을 빼고
-  // 예전 14줄 기본 양식 그대로 만든다. 저장된 커스텀 양식(hwTemplate)은 그대로 두고 덮어쓰지 않는다.
+  // v2.1.6: 영작 p. 추가 — 기본 양식에 '4. 영작' 칸을 넣는다. 저장된 커스텀 양식(hwTemplate)은 그대로 두고 덮어쓰지 않는다.
+  // v2.1.7: 빈 과목 제외·번호 재정렬 — 숙제를 만들 때 값이 비어 있는 과목({단어DAY}·{리딩S}·{문법페이지}·{영작페이지})의
+  // 블록·줄은 빼고 남은 번호를 1. 2. 3. …으로 다시 매긴다 (omitEmptyHwItems).
+  // 예전 14줄 기본 양식(영작 칸 없음)은 LEGACY_HW_TEMPLATE 로 따로 기억해 둔다.
   function defaultHwTemplate(withWriting) {
     const lines = [
       '<{날짜} {요일} 숙제>',
@@ -577,8 +579,16 @@
     return lines.join('\n');
   }
   const DEFAULT_HW_TEMPLATE = defaultHwTemplate(true);
+  const LEGACY_HW_TEMPLATE = defaultHwTemplate(false);
   const HW_TEMPLATE_VARS = ['{날짜}', '{요일}', '{단어DAY}', '{리딩S}', '{문법페이지}', '{영작페이지}', '{테스트요일}'];
   const HW_TEMPLATE_RE = /\{(날짜|요일|단어DAY|리딩S|문법페이지|영작페이지|테스트요일)\}/g;
+  // v2.1.7: 값이 비면 그 항목을 빼는 치환 칸 (날짜·요일·테스트요일은 늘 값이 있어 빠지지 않는다)
+  const HW_OMIT_VAR_SRC = '\\{(단어DAY|리딩S|문법페이지|영작페이지)\\}';  // 문자열 → 아래 정규식으로 쓴다
+
+  function normHwTpl(t) {
+    // 줄 앞뒤 공백·빈 줄 차이는 무시하고 '사실상 같은 양식'인지 본다
+    return String(t == null ? '' : t).replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return !!l; }).join('\n').trim();
+  }
 
   function getHwTemplate() {
     const t = D.state && D.state.settings && D.state.settings.hwTemplate;
@@ -586,11 +596,15 @@
   }
 
   // 이번에 기본 양식 적용에 실제로 쓸 양식 — 저장된 양식이 있으면 그대로, 없으면 기본 양식.
-  // 기본 양식은 영작 p. 값이 비어 있으면 '4. 영작' 칸 없이(예전 14줄) 만든다.
+  // v2.1.7: 예전 14줄 기본 양식(영작 칸 없음)이 그대로 저장돼 있으면 새 기본 양식을 쓰는 것처럼 다룬다.
+  // (저장된 hwTemplate 값 자체는 건드리지 않는다 — 직접 고친 커스텀 양식도 그대로 둔다.)
   function hwTemplateFor(p) {
     const t = D.state && D.state.settings && D.state.settings.hwTemplate;
-    if (typeof t === 'string' && t.trim()) return t;
-    return defaultHwTemplate(!!(p && String(p.writingPages || '').trim()));
+    if (typeof t === 'string' && t.trim()) {
+      if (normHwTpl(t) === normHwTpl(LEGACY_HW_TEMPLATE)) return DEFAULT_HW_TEMPLATE;
+      return t;
+    }
+    return DEFAULT_HW_TEMPLATE;
   }
 
   function hwVarMap(date, p) {
@@ -612,9 +626,125 @@
     });
   }
 
+  // v2.1.7: 빈 치환 칸을 참조하는 항목을 빼고 번호를 다시 매긴다.
+  //  · 과목 블록('1. …') 첫 줄이 빈 칸을 쓰면 블록 전체(하위 '1)' 줄 포함)를 뺀다. (예: 워드마스터 … day{단어DAY}외우기)
+  //  · 첫 줄에 바뀌는 칸이 없는 블록('3. 문법')은 하위 줄이 모두 빠지면 머리글도 뺀다.
+  //  · 블록 하위 줄('1) …')은 빈 칸을 쓰는 줄을 빼고 남은 줄을 1), 2), 3) …으로 다시 매긴다.
+  //  · [테스트] 구역은 빈 칸을 쓰는 줄을 빼고 1., 2. …으로 다시 매기며, 남는 줄이 없으면 머리글까지 뺀다.
+  //  · 과목 블록 번호는 남은 순서대로 1., 2., 3. … 다시 매기고, 빈 줄이 겹치면 한 줄로 줄인다.
+  function hwLineHasEmptyVar(line, vars) {
+    const re = new RegExp(HW_OMIT_VAR_SRC, 'g');
+    let m;
+    while ((m = re.exec(line))) {
+      const val = vars && vars[m[1]] != null ? String(vars[m[1]]).trim() : '';
+      if (!val) return true;
+    }
+    return false;
+  }
+  function hwLineHasVar(line) {
+    return new RegExp(HW_OMIT_VAR_SRC).test(line);
+  }
+  function omitEmptyHwItems(tpl, vars) {
+    const lines = String(tpl == null ? '' : tpl).replace(/\r\n?/g, '\n').split('\n');
+    const TOP_RE = /^(\d+)\.(?:\s+(.*)|\s*)$/;
+    const SUB_RE = /^\s*(\d+)\)\s*(.*)$/;
+    const TEST_HEAD_RE = /^\s*\[.*\]\s*$/;
+    const items = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (TEST_HEAD_RE.test(line)) {
+        const rows = [];
+        i++;
+        while (i < lines.length) {
+          const l2 = lines[i];
+          if (TEST_HEAD_RE.test(l2)) break;
+          if (l2.trim()) rows.push(l2);
+          i++;
+        }
+        items.push({ t: 'test', head: line, rows: rows });
+        continue;
+      }
+      if (!/^\s/.test(line) && TOP_RE.test(line)) {
+        const body = [];
+        let hasSub = false;
+        i++;
+        while (i < lines.length) {
+          const l2 = lines[i];
+          if (!l2.trim()) break;
+          if (TEST_HEAD_RE.test(l2)) break;
+          if (!/^\s/.test(l2) && TOP_RE.test(l2)) break;
+          if (SUB_RE.test(l2)) { hasSub = true; body.push({ s: l2, sub: true }); }
+          else body.push({ s: l2, sub: false });
+          i++;
+        }
+        items.push({ t: 'block', main: line, body: body, hasSub: hasSub });
+        continue;
+      }
+      if (!line.trim()) items.push({ t: 'blank' });
+      else items.push({ t: 'plain', s: line });
+      i++;
+    }
+
+    const out = [];
+    let blockNo = 0;
+    let skipBlank = false;   // 항목을 빼면 그 뒤의 빈 줄 하나도 같이 뺀다 (머리글↔첫 블록 사이 빈 줄이 남지 않게)
+    items.forEach(function (it) {
+      if (it.t === 'blank') {
+        if (skipBlank) { skipBlank = false; return; }
+        out.push(''); return;
+      }
+      if (it.t === 'plain') {
+        if (hwLineHasEmptyVar(it.s, vars)) { skipBlank = true; return; }
+        skipBlank = false; out.push(it.s);
+        return;
+      }
+      if (it.t === 'block') {
+        if (hwLineHasEmptyVar(it.main, vars)) { skipBlank = true; return; }   // 첫 줄이 빈 칸 → 블록 전체 생략
+        const body = it.body.filter(function (b) { return !hwLineHasEmptyVar(b.s, vars); });
+        // 첫 줄에 값 칸이 없는데 하위 줄이 모두 빠진 블록('3. 문법')은 머리글도 생략
+        if (it.hasSub && !body.some(function (b) { return b.sub; }) && !hwLineHasVar(it.main)) { skipBlank = true; return; }
+        blockNo++;
+        skipBlank = false;
+        out.push(it.main.replace(/^(\d+)\./, blockNo + '.'));
+        let subNo = 0;
+        body.forEach(function (b) {
+          if (b.sub) { subNo++; out.push(b.s.replace(/^\s*\d+\)\s*/, subNo + ') ')); }
+          else out.push(b.s);
+        });
+        return;
+      }
+      if (it.t === 'test') {
+        const rows = it.rows.filter(function (s) { return !hwLineHasEmptyVar(s, vars); });
+        if (!rows.length) { skipBlank = true; return; }                       // 테스트 항목이 모두 빔 → 머리글까지 생략
+        skipBlank = false;
+        out.push(it.head);
+        let no = 0;
+        rows.forEach(function (s) {
+          if (/^\s*\d+\.\s/.test(s)) { no++; out.push(s.replace(/^\s*\d+\.\s+/, no + '. ')); }
+          else out.push(s);
+        });
+      }
+    });
+
+    // 빈 줄은 한 줄까지만, 앞뒤 빈 줄은 뺀다
+    const cleaned = [];
+    out.forEach(function (s) {
+      if (!s.trim() && (!cleaned.length || !cleaned[cleaned.length - 1].trim())) return;
+      cleaned.push(s);
+    });
+    while (cleaned.length && !cleaned[cleaned.length - 1].trim()) cleaned.pop();
+    return cleaned.join('\n');
+  }
+
+  // 양식 → 빈 칸 항목 생략·번호 재정렬 → 치환
+  function renderHwTemplate(tpl, vars) {
+    return fillHwTemplate(omitEmptyHwItems(tpl, vars), vars);
+  }
+
   // 수업 날짜(M/D 요일)·진도 값·테스트 요일만 바뀐다 — 양식은 저장된 hwTemplate(없으면 기본 양식)
   function buildHwTemplate(date, p) {
-    return fillHwTemplate(hwTemplateFor(p), hwVarMap(date, p));
+    return renderHwTemplate(hwTemplateFor(p), hwVarMap(date, p));
   }
 
   // 미리보기용 진도 값: 화면에 입력된 값, 비어 있으면 예시 값(11 · 1 · 21-23 · 42-45 · 금요일)
@@ -645,7 +775,7 @@
       return '<button type="button" class="hw-tpl-chip" data-hw-chip="' + U.esc(v) + '">' + U.esc(v) + '</button>';
     }).join('');
     const html = '<div class="hw-tpl-editor">'
-      + '<p class="hw-tpl-guide">원하는 문구로 고쳐 저장하세요. 아래 버튼을 누르면 현재 커서 위치에 바뀌는 칸이 들어가요.</p>'
+      + '<p class="hw-tpl-guide">원하는 문구로 고쳐 저장하세요. 아래 버튼을 누르면 현재 커서 위치에 바뀌는 칸이 들어가요.<br>숙제를 만들 때 값이 비어 있는 과목({단어DAY}·{리딩S}·{문법페이지}·{영작페이지})의 블록·줄은 빼고 번호를 1부터 다시 매겨요.</p>'
       + '<div class="hw-tpl-chips" role="group" aria-label="바뀌는 칸">' + chips + '</div>'
       + '<textarea id="hwTplInput" class="hw-tpl-textarea" rows="14" spellcheck="false" aria-label="숙제 기본 양식">' + U.esc(getHwTemplate()) + '</textarea>'
       + '<div class="hw-tpl-preview-head">미리보기<span>지금 진도 값으로 바뀐 모습</span></div>'
@@ -688,7 +818,7 @@
     const prev = document.getElementById('hwTplPreview');
     function updatePreview() {
       if (!prev) return;
-      const text = fillHwTemplate(ta ? ta.value : '', hwVarMap(date, hwPreviewVars()));
+      const text = renderHwTemplate(ta ? ta.value : '', hwVarMap(date, hwPreviewVars()));
       prev.textContent = text || '(내용이 비어 있어요)';
     }
     if (ta) ta.addEventListener('input', updatePreview);
@@ -718,7 +848,7 @@
       return;
     }
     const tplUsed = hwTemplateFor(p);
-    const text = fillHwTemplate(tplUsed, hwVarMap(date, p));
+    const text = renderHwTemplate(tplUsed, hwVarMap(date, p));
     const cur = String(l.homework || '').trim();
     if (cur && cur !== text) {
       const ok = await uiConfirm({ title: '기본 양식 적용', html: '이미 적혀 있는 숙제 안내를 <b>새 기본 양식</b>으로 바꿀까요?', okText: '새 양식으로 바꾸기' });
@@ -728,14 +858,14 @@
     l.hwWordDay = p.wordDay; l.hwReadingS = p.readingS; l.hwGrammarPages = p.grammarPages; l.hwWritingPages = p.writingPages; l.hwTestDay = p.testDay;
     l.updatedAt = new Date().toISOString();
     touch(); render();
-    // 이번에 쓴 양식에 없는 치환 칸은 빈칸 안내에서 뺀다 (저장한 커스텀 양식에 없는 칸을 재촉하지 않게)
-    const blanks = [];
-    if (tplUsed.indexOf('{단어DAY}') >= 0 && !p.wordDay) blanks.push('단어 Day');
-    if (tplUsed.indexOf('{리딩S}') >= 0 && !p.readingS) blanks.push('리딩 S');
-    if (tplUsed.indexOf('{문법페이지}') >= 0 && !p.grammarPages) blanks.push('문법 p.');
-    if (tplUsed.indexOf('{영작페이지}') >= 0 && !p.writingPages) blanks.push('영작 p.');
+    // v2.1.7: 값이 비어서 뺀 과목을 알려 준다 (양식에 없는 치환 칸은 재촉하지 않게)
+    const omitted = [];
+    if (tplUsed.indexOf('{단어DAY}') >= 0 && !p.wordDay) omitted.push('단어');
+    if (tplUsed.indexOf('{리딩S}') >= 0 && !p.readingS) omitted.push('리딩');
+    if (tplUsed.indexOf('{문법페이지}') >= 0 && !p.grammarPages) omitted.push('문법');
+    if (tplUsed.indexOf('{영작페이지}') >= 0 && !p.writingPages) omitted.push('영작');
     const noWritingVar = p.writingPages && tplUsed.indexOf('{영작페이지}') < 0;
-    toast('기본 숙제 양식을 넣었어요.' + (blanks.length ? ' · 비어 있는 ' + blanks.join('·') + '은(는) 아래 칸에서 직접 채워 주세요.' : ' 필요하면 아래에서 고치고, [숙제만 복사]로 카톡에 바로 붙여넣어요.')
+    toast('기본 숙제 양식을 넣었어요.' + (omitted.length ? ' · 비어 있는 ' + omitted.join('·') + ' 칸은 빼고 번호를 다시 매겼어요.' : ' 필요하면 아래에서 고치고, [숙제만 복사]로 카톡에 바로 붙여넣어요.')
       + (noWritingVar ? ' · 저장한 양식에 {영작페이지} 칸이 없어 영작 p.는 빠졌어요 — [양식 편집]에서 넣을 수 있어요.' : ''), 'ok');
   }
 
@@ -818,7 +948,7 @@
       + '<div class="test-name-note">비워 둔 칸은 기록·리포트에 안 들어가요</div>'
       + '</div>';
     h += '<div class="hw-block">'
-      + '<div class="hw-block-head"><span class="hw-block-title">다음 숙제 안내 <em>(공통)</em></span><span class="hw-block-note">진도만 넣고 <b>기본 양식 적용</b>을 누르면 숙제 양식이 자동으로 만들어져요</span></div>'
+      + '<div class="hw-block-head"><span class="hw-block-title">다음 숙제 안내 <em>(공통)</em></span><span class="hw-block-note">진도만 넣고 <b>기본 양식 적용</b>을 누르면 숙제 양식이 자동으로 만들어져요 · 비워 둔 과목은 빼고 번호를 다시 매겨요</span></div>'
       + '<div class="hw-quick">'
       + '<label class="field sm"><span>단어 Day</span><input type="text" data-field="lesson.hwWordDay" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwWordDay) + '" placeholder="예: 24" autocomplete="off"></label>'
       + '<label class="field sm"><span>리딩 S</span><input type="text" data-field="lesson.hwReadingS" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwReadingS) + '" placeholder="예: 35" autocomplete="off"></label>'
