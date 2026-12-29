@@ -584,6 +584,8 @@
       id: r.id, name: r.name || '', days: Array.isArray(sc.days) ? sc.days.map(Number) : [], time: sc.time || '',
       passScore: meta.passScore === undefined || meta.passScore === null ? 80 : meta.passScore,
       memo: meta.memo || '', isSample: !!meta.isSample,
+      // v2.1.2: 문제집 이름 4칸 — classes.meta(jsonb) 안에 함께 저장하므로 DB 스키마 변경 없음
+      bookWord: String(meta.bookWord || ''), bookReading: String(meta.bookReading || ''), bookGrammar: String(meta.bookGrammar || ''), bookWriting: String(meta.bookWriting || ''),
       createdAt: r.created_at, updatedAt: r.updated_at
     };
   }
@@ -681,7 +683,8 @@
         id: c.id, academy_id: aid, name: c.name || '',
         schedule_json: { days: Array.isArray(c.days) ? c.days.slice() : [], time: c.time || '' },
         sort_order: i,
-        meta: { passScore: D.passScore(c), memo: c.memo || '', isSample: !!c.isSample }
+        meta: { passScore: D.passScore(c), memo: c.memo || '', isSample: !!c.isSample,
+          bookWord: String(c.bookWord || '').trim(), bookReading: String(c.bookReading || '').trim(), bookGrammar: String(c.bookGrammar || '').trim(), bookWriting: String(c.bookWriting || '').trim() }
       };
     });
 
@@ -1333,6 +1336,7 @@
         ex = {
           id: U.uid('cls'), name: c.name || '반', days: Array.isArray(c.days) ? c.days.map(Number) : [],
           time: c.time || '', passScore: D.passScore(c), memo: c.memo || '', isSample: false,
+          bookWord: String(c.bookWord || '').trim(), bookReading: String(c.bookReading || '').trim(), bookGrammar: String(c.bookGrammar || '').trim(), bookWriting: String(c.bookWriting || '').trim(),
           createdAt: c.createdAt || nowIso(), updatedAt: nowIso()
         };
         st.classes.push(ex); summary.classes++;

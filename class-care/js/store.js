@@ -38,6 +38,13 @@
     st.settings.kakao = Object.assign(defaultKakao(), st.settings.kakao || {});
     ['classes', 'students', 'retests', 'makeups'].forEach(function (k) { if (!Array.isArray(st[k])) st[k] = []; });
     ['lessons', 'records', 'grammar', 'reports'].forEach(function (k) { if (!st[k] || typeof st[k] !== 'object') st[k] = {}; });
+    // v1.0.12: 반별 문제집 이름 4칸(단어·리딩·문법·영작) — 예전 반에는 없으니 빈 문자열로 채운다(메모는 건드리지 않음).
+    st.classes.forEach(function (c) {
+      if (!c || typeof c !== 'object') return;
+      ['bookWord', 'bookReading', 'bookGrammar', 'bookWriting'].forEach(function (k) {
+        if (typeof c[k] !== 'string') c[k] = (c[k] === null || c[k] === undefined) ? '' : String(c[k]);
+      });
+    });
     return st;
   }
 
@@ -76,6 +83,21 @@
       if (v === '' || v === null || v === undefined) return 80;
       const n = Number(v);
       return isFinite(n) ? n : 80;
+    },
+    // v1.0.12: 반별 문제집 이름 4칸(단어·리딩·문법·영작). cls.bookWord / bookReading / bookGrammar / bookWriting
+    bookDefs: [
+      { key: 'bookWord', label: '단어', field: '단어 문제집', ph: '예: 워드마스터 중등고난도' },
+      { key: 'bookReading', label: '리딩', field: '리딩 문제집', ph: '예: 비상 중등 수능독해' },
+      { key: 'bookGrammar', label: '문법', field: '문법 문제집', ph: '예: 해커스 그래머' },
+      { key: 'bookWriting', label: '영작', field: '영작 문제집', ph: '예: 천일문 영작' }
+    ],
+    // 반 목록 카드용 1줄 요약 — 입력한 문제집만 '단어 워드마스터 · 리딩 비상 …' 형태로. 없으면 빈 문자열.
+    classBooksText: function (cls) {
+      if (!cls) return '';
+      return S.bookDefs.map(function (b) {
+        const v = String(cls[b.key] || '').trim();
+        return v ? b.label + ' ' + v : '';
+      }).filter(Boolean).join(' · ');
     },
 
     getLesson: function (cid, date) { return ((S.state && S.state.lessons) || {})[lessonKey(cid, date)] || null; },

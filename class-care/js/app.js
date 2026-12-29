@@ -1545,6 +1545,10 @@
       + '</div></div>'
       + '<div class="row2"><label class="field"><span>수업 시간</span><input type="text" data-mform="time" value="' + U.esc(f.time || '') + '" placeholder="17:00"></label>'
       + '<label class="field"><span>통과 기준 점수</span><input type="number" min="0" max="100" data-mform="passScore" value="' + (f.passScore === '' || f.passScore === undefined || f.passScore === null ? 80 : f.passScore) + '"></label></div>'
+      // v1.0.12: 문제집 이름 4칸(단어·리딩·문법·영작) — 2×2 그리드, 메모는 그대로 아래에
+      + '<div class="book-grid">' + D.bookDefs.map(function (b) {
+        return '<label class="field"><span>' + b.field + '</span><input type="text" data-mform="' + b.key + '" value="' + U.esc(f[b.key] || '') + '" placeholder="' + b.ph + '"></label>';
+      }).join('') + '</div>'
       + '<label class="field"><span>메모 (선택)</span><input type="text" data-mform="memo" value="' + U.esc(f.memo || '') + '" placeholder="예: 교재 / 특이사항"></label>'
       + '<div class="form-actions"><button type="button" class="btn btn-primary" data-act="class-save">' + (f.mode === 'edit' ? '수정 저장' : '반 만들기') + '</button><button type="button" class="btn btn-ghost" data-act="class-cancel">취소</button></div>'
       + '</div>';
@@ -1561,9 +1565,11 @@
     if (!st.classes.length) h += '<div class="card empty-card small"><div class="empty-emoji">📚</div><div class="empty-title">아직 반이 없어요.</div><div class="empty-sub">[＋ 반 추가]로 첫 반을 만들어 보세요.</div></div>';
     st.classes.forEach(function (c) {
       const n = D.classStudents(c.id).length;
+      const books = D.classBooksText(c);
       h += '<div class="card class-item ' + (sel && sel.id === c.id ? 'selected' : '') + '" data-act="class-select" data-cid="' + c.id + '">'
         + '<div class="class-item-top"><div class="cls-name">' + U.esc(c.name) + (c.isSample ? ' <span class="chip-sample">예시</span>' : '') + '</div></div>'
         + '<div class="cls-meta">' + U.esc(U.daysLabel(c.days)) + ' · ' + U.esc(c.time || '시간 미정') + ' · 기준 ' + D.passScore(c) + '점 · 학생 ' + n + '명</div>'
+        + (books ? '<div class="cls-books">' + U.esc(books) + '</div>' : '')
         + (c.memo ? '<div class="cls-memo">' + U.esc(c.memo) + '</div>' : '')
         + '<div class="class-item-actions"><button type="button" class="linklike" data-act="class-edit" data-cid="' + c.id + '">수정</button><button type="button" class="linklike danger" data-act="class-del" data-cid="' + c.id + '">삭제</button></div>'
         + '</div>';
@@ -1820,10 +1826,10 @@
       case 'rep-send-all': await markAllSent(); return;
 
       // --- 반 · 학생 관리
-      case 'class-new': ui.manageForm = { mode: 'new', name: '', days: [], time: '', passScore: 80, memo: '' }; render(); return;
+      case 'class-new': ui.manageForm = { mode: 'new', name: '', days: [], time: '', passScore: 80, memo: '', bookWord: '', bookReading: '', bookGrammar: '', bookWriting: '' }; render(); return;
       case 'class-edit': {
         const c = D.getClass(el.dataset.cid); if (!c) return;
-        ui.manageForm = { mode: 'edit', id: c.id, name: c.name, days: (c.days || []).slice(), time: c.time || '', passScore: c.passScore, memo: c.memo || '' };
+        ui.manageForm = { mode: 'edit', id: c.id, name: c.name, days: (c.days || []).slice(), time: c.time || '', passScore: c.passScore, memo: c.memo || '', bookWord: c.bookWord || '', bookReading: c.bookReading || '', bookGrammar: c.bookGrammar || '', bookWriting: c.bookWriting || '' };
         render(); return;
       }
       case 'class-select': ui.manageClassId = el.dataset.cid; if (ui.manageForm && ui.manageForm.mode === 'edit') ui.manageForm = null; render(); return;
@@ -1840,15 +1846,19 @@
         const name = String(f.name || '').trim();
         if (!name) { toast('반 이름을 입력해 주세요.', 'warn'); const elN = document.querySelector('[data-mform="name"]'); if (elN) elN.focus(); return; }
         let ps = Number(f.passScore); if (!isFinite(ps) || ps < 0 || ps > 100) ps = 80;
+        // v1.0.12: 문제집 이름 4칸(빈칸은 빈 문자열로 유지)
+        const books = {};
+        D.bookDefs.forEach(function (b) { books[b.key] = String(f[b.key] || '').trim(); });
         if (f.mode === 'edit') {
           const c = D.getClass(f.id); if (!c) return;
           const oldPass = D.passScore(c);
           c.name = name; c.days = (f.days || []).slice(); c.time = String(f.time || '').trim(); c.passScore = ps; c.memo = String(f.memo || '').trim();
+          D.bookDefs.forEach(function (b) { c[b.key] = books[b.key]; });
           if (oldPass !== ps) D.reconcileClassAll(c.id);
           touch(); ui.manageForm = null; render(); toast('반 정보를 수정했어요.', 'ok');
         } else {
           const cid = U.uid('cls');
-          st.classes.push({ id: cid, name: name, days: (f.days || []).slice(), time: String(f.time || '').trim(), passScore: ps, memo: String(f.memo || '').trim(), createdAt: new Date().toISOString() });
+          st.classes.push({ id: cid, name: name, days: (f.days || []).slice(), time: String(f.time || '').trim(), passScore: ps, memo: String(f.memo || '').trim(), bookWord: books.bookWord, bookReading: books.bookReading, bookGrammar: books.bookGrammar, bookWriting: books.bookWriting, createdAt: new Date().toISOString() });
           ui.manageForm = null; ui.manageClassId = cid;
           ui._focusId = 'newStuName';
           touch(); render(); toast('반을 만들었어요. 학생 이름을 추가해 보세요.', 'ok');

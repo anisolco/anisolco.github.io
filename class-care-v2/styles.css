@@ -534,6 +534,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .class-form h3 { font-size: 15px; font-weight: 800; color: var(--navy); margin-bottom: 12px; }
 .class-form .field { margin-bottom: 10px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* v2.1.2: 문제집 이름 4칸(단어·리딩·문법·영작) 2×2 그리드 */
+.book-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-bottom: 10px; }
+.book-grid .field { margin-bottom: 0; min-width: 0; }
+.book-grid input { width: 100%; }
 .day-picker { display: flex; gap: 4px; }
 .day-btn { flex: 1; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: #fff; font-size: 13px; font-weight: 700; color: var(--muted); }
 .day-btn.active { background: var(--sage-dark); border-color: var(--sage-dark); color: #fff; }
@@ -544,6 +548,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .class-item.selected { border-color: var(--sage-dark); background: #fbfdfb; box-shadow: 0 0 0 3px rgba(124, 154, 131, .12); }
 .class-item-actions { display: flex; gap: 10px; margin-top: 8px; font-size: 12.5px; }
 .cls-memo { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.cls-books { font-size: 12px; color: var(--sage-deep); margin-top: 4px; line-height: 1.45; overflow-wrap: anywhere; }
 .stu-card { min-height: 200px; }
 .stu-add { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .stu-add .text-inp { flex: 1; min-width: 130px; }
