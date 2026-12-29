@@ -548,35 +548,49 @@
       wordDay: normHwProg(val('lesson.hwWordDay'), /^day\s*/i),
       readingS: normHwProg(val('lesson.hwReadingS'), /^s\s*(?=\d)/i),
       grammarPages: normHwProg(val('lesson.hwGrammarPages'), /^p\.?\s*/i),
+      writingPages: normHwProg(val('lesson.hwWritingPages'), /^p\.?\s*/i),
       testDay: val('lesson.hwTestDay').trim() || defaultHwTestDay(date, D.getClass(cid))
     };
   }
 
-  // v1.0.9: 숙제 기본 양식 편집 — 기본 양식은 DEFAULT_HW_TEMPLATE(안이솔 님 원문 14줄 그대로),
+  // v1.0.9: 숙제 기본 양식 편집 — 기본 양식은 안이솔 님 원문(단어·리딩·문법 + 테스트),
   // 선생님이 [양식 편집]에서 고쳐 저장한 값은 state.settings.hwTemplate 에 저장한다.
   // 비어 있거나 없으면 항상 기본 양식을 쓴다.
-  const DEFAULT_HW_TEMPLATE = [
-    '<{날짜} {요일} 숙제>',
-    '1. 워드마스터 단어 day{단어DAY}외우기',
-    ' 1) 영어 듣고 영, 뜻 2번씩 적기',
-    '',
-    '2. 리딩S{리딩S}',
-    '1) 어려운 문장 2개 이상 골라서 영,뜻 쓰기',
-    '2) 단어 모르는 것 5개 이상 골라서 영뜻 2번씩 쓰고 외우기',
-    '3) 본문 소리내어 읽기 2번 연습하기',
-    '',
-    '3. 문법',
-    '1) 본책 p.{문법페이지} 풀기',
-    '[{테스트요일} 테스트]',
-    '1. 단어 DAY{단어DAY} 영어 듣고 영,뜻 적기',
-    '2. 리딩 S{리딩S} 해석 5문장, 단어 뜻 쓰기'
-  ].join('\n');
-  const HW_TEMPLATE_VARS = ['{날짜}', '{요일}', '{단어DAY}', '{리딩S}', '{문법페이지}', '{테스트요일}'];
-  const HW_TEMPLATE_RE = /\{(날짜|요일|단어DAY|리딩S|문법페이지|테스트요일)\}/g;
+  // v2.1.6: 영작 p. 추가 — 기본 양식에 '4. 영작' 칸을 넣되, 영작 p. 값을 비워 두면 그 칸을 빼고
+  // 예전 14줄 기본 양식 그대로 만든다. 저장된 커스텀 양식(hwTemplate)은 그대로 두고 덮어쓰지 않는다.
+  function defaultHwTemplate(withWriting) {
+    const lines = [
+      '<{날짜} {요일} 숙제>',
+      '1. 워드마스터 단어 day{단어DAY}외우기',
+      ' 1) 영어 듣고 영, 뜻 2번씩 적기',
+      '',
+      '2. 리딩S{리딩S}',
+      '1) 어려운 문장 2개 이상 골라서 영,뜻 쓰기',
+      '2) 단어 모르는 것 5개 이상 골라서 영뜻 2번씩 쓰고 외우기',
+      '3) 본문 소리내어 읽기 2번 연습하기',
+      '',
+      '3. 문법',
+      '1) 본책 p.{문법페이지} 풀기'
+    ];
+    if (withWriting !== false) lines.push('', '4. 영작', '1) 본책 p.{영작페이지} 풀기', '');
+    lines.push('[{테스트요일} 테스트]', '1. 단어 DAY{단어DAY} 영어 듣고 영,뜻 적기', '2. 리딩 S{리딩S} 해석 5문장, 단어 뜻 쓰기');
+    return lines.join('\n');
+  }
+  const DEFAULT_HW_TEMPLATE = defaultHwTemplate(true);
+  const HW_TEMPLATE_VARS = ['{날짜}', '{요일}', '{단어DAY}', '{리딩S}', '{문법페이지}', '{영작페이지}', '{테스트요일}'];
+  const HW_TEMPLATE_RE = /\{(날짜|요일|단어DAY|리딩S|문법페이지|영작페이지|테스트요일)\}/g;
 
   function getHwTemplate() {
     const t = D.state && D.state.settings && D.state.settings.hwTemplate;
     return (typeof t === 'string' && t.trim()) ? t : DEFAULT_HW_TEMPLATE;
+  }
+
+  // 이번에 기본 양식 적용에 실제로 쓸 양식 — 저장된 양식이 있으면 그대로, 없으면 기본 양식.
+  // 기본 양식은 영작 p. 값이 비어 있으면 '4. 영작' 칸 없이(예전 14줄) 만든다.
+  function hwTemplateFor(p) {
+    const t = D.state && D.state.settings && D.state.settings.hwTemplate;
+    if (typeof t === 'string' && t.trim()) return t;
+    return defaultHwTemplate(!!(p && String(p.writingPages || '').trim()));
   }
 
   function hwVarMap(date, p) {
@@ -587,6 +601,7 @@
       '단어DAY': p && p.wordDay != null ? String(p.wordDay) : '',
       '리딩S': p && p.readingS != null ? String(p.readingS) : '',
       '문법페이지': p && p.grammarPages != null ? String(p.grammarPages) : '',
+      '영작페이지': p && p.writingPages != null ? String(p.writingPages) : '',
       '테스트요일': p && p.testDay != null ? String(p.testDay) : ''
     };
   }
@@ -599,16 +614,17 @@
 
   // 수업 날짜(M/D 요일)·진도 값·테스트 요일만 바뀐다 — 양식은 저장된 hwTemplate(없으면 기본 양식)
   function buildHwTemplate(date, p) {
-    return fillHwTemplate(getHwTemplate(), hwVarMap(date, p));
+    return fillHwTemplate(hwTemplateFor(p), hwVarMap(date, p));
   }
 
-  // 미리보기용 진도 값: 화면에 입력된 값, 비어 있으면 예시 값(11 · 1 · 21-23 · 금요일)
+  // 미리보기용 진도 값: 화면에 입력된 값, 비어 있으면 예시 값(11 · 1 · 21-23 · 42-45 · 금요일)
   function hwPreviewVars() {
     function val(field) { const el = document.querySelector('[data-field="' + field + '"]'); return el ? String(el.value || '').trim() : ''; }
     return {
       wordDay: normHwProg(val('lesson.hwWordDay'), /^day\s*/i) || '11',
       readingS: normHwProg(val('lesson.hwReadingS'), /^s\s*(?=\d)/i) || '1',
       grammarPages: normHwProg(val('lesson.hwGrammarPages'), /^p\.?\s*/i) || '21-23',
+      writingPages: normHwProg(val('lesson.hwWritingPages'), /^p\.?\s*/i) || '42-45',
       testDay: val('lesson.hwTestDay') || '금요일'
     };
   }
@@ -697,25 +713,30 @@
     if (!cid) return;
     const l = D.ensureLesson(cid, date);
     const p = readHwQuick();
-    if (!p.wordDay && !p.readingS && !p.grammarPages) {
-      toast('단어 Day·리딩 S·문법 p. 값을 하나 이상 먼저 넣어 주세요.', 'warn');
+    if (!p.wordDay && !p.readingS && !p.grammarPages && !p.writingPages) {
+      toast('단어 Day·리딩 S·문법 p.·영작 p. 값을 하나 이상 먼저 넣어 주세요.', 'warn');
       return;
     }
-    const text = buildHwTemplate(date, p);
+    const tplUsed = hwTemplateFor(p);
+    const text = fillHwTemplate(tplUsed, hwVarMap(date, p));
     const cur = String(l.homework || '').trim();
     if (cur && cur !== text) {
       const ok = await uiConfirm({ title: '기본 양식 적용', html: '이미 적혀 있는 숙제 안내를 <b>새 기본 양식</b>으로 바꿀까요?', okText: '새 양식으로 바꾸기' });
       if (!ok) return;
     }
     l.homework = text;
-    l.hwWordDay = p.wordDay; l.hwReadingS = p.readingS; l.hwGrammarPages = p.grammarPages; l.hwTestDay = p.testDay;
+    l.hwWordDay = p.wordDay; l.hwReadingS = p.readingS; l.hwGrammarPages = p.grammarPages; l.hwWritingPages = p.writingPages; l.hwTestDay = p.testDay;
     l.updatedAt = new Date().toISOString();
     touch(); render();
+    // 이번에 쓴 양식에 없는 치환 칸은 빈칸 안내에서 뺀다 (저장한 커스텀 양식에 없는 칸을 재촉하지 않게)
     const blanks = [];
-    if (!p.wordDay) blanks.push('단어 Day');
-    if (!p.readingS) blanks.push('리딩 S');
-    if (!p.grammarPages) blanks.push('문법 p.');
-    toast('기본 숙제 양식을 넣었어요.' + (blanks.length ? ' · 비어 있는 ' + blanks.join('·') + '은(는) 아래 칸에서 직접 채워 주세요.' : ' 필요하면 아래에서 고치고, [숙제만 복사]로 카톡에 바로 붙여넣어요.'), 'ok');
+    if (tplUsed.indexOf('{단어DAY}') >= 0 && !p.wordDay) blanks.push('단어 Day');
+    if (tplUsed.indexOf('{리딩S}') >= 0 && !p.readingS) blanks.push('리딩 S');
+    if (tplUsed.indexOf('{문법페이지}') >= 0 && !p.grammarPages) blanks.push('문법 p.');
+    if (tplUsed.indexOf('{영작페이지}') >= 0 && !p.writingPages) blanks.push('영작 p.');
+    const noWritingVar = p.writingPages && tplUsed.indexOf('{영작페이지}') < 0;
+    toast('기본 숙제 양식을 넣었어요.' + (blanks.length ? ' · 비어 있는 ' + blanks.join('·') + '은(는) 아래 칸에서 직접 채워 주세요.' : ' 필요하면 아래에서 고치고, [숙제만 복사]로 카톡에 바로 붙여넣어요.')
+      + (noWritingVar ? ' · 저장한 양식에 {영작페이지} 칸이 없어 영작 p.는 빠졌어요 — [양식 편집]에서 넣을 수 있어요.' : ''), 'ok');
   }
 
   async function copyHwText() {
@@ -723,7 +744,7 @@
     let text = ta ? String(ta.value || '').trim() : '';
     if (!text) {
       const p = readHwQuick();
-      if (!p.wordDay && !p.readingS && !p.grammarPages) { toast('복사할 숙제가 없어요. 진도 값을 넣고 [기본 양식 적용]을 먼저 눌러 주세요.', 'warn'); return; }
+      if (!p.wordDay && !p.readingS && !p.grammarPages && !p.writingPages) { toast('복사할 숙제가 없어요. 진도 값을 넣고 [기본 양식 적용]을 먼저 눌러 주세요.', 'warn'); return; }
       text = buildHwTemplate(CC.ui.inputDate, p);
     }
     const ok = await copyText(text);
@@ -767,6 +788,7 @@
     const hwWordDay = String(les.hwWordDay || '');
     const hwReadingS = String(les.hwReadingS || '');
     const hwGrammarPages = String(les.hwGrammarPages || '');
+    const hwWritingPages = String(les.hwWritingPages || '');
     const hwTestDay = les.hwTestDay || defaultHwTestDay(date, cls);
     const HW_DAYS = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
     // v2.1.5: 오늘 진도 라벨 옆에 반 문제집 이름(bookReading · bookGrammar · bookWriting)을 작고 은은하게 표시. 비어 있으면 라벨만.
@@ -801,6 +823,7 @@
       + '<label class="field sm"><span>단어 Day</span><input type="text" data-field="lesson.hwWordDay" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwWordDay) + '" placeholder="예: 24" autocomplete="off"></label>'
       + '<label class="field sm"><span>리딩 S</span><input type="text" data-field="lesson.hwReadingS" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwReadingS) + '" placeholder="예: 35" autocomplete="off"></label>'
       + '<label class="field sm"><span>문법 본책 p.</span><input type="text" data-field="lesson.hwGrammarPages" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwGrammarPages) + '" placeholder="예: 52-57" autocomplete="off"></label>'
+      + '<label class="field sm"><span>영작 p.</span><input type="text" data-field="lesson.hwWritingPages" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwWritingPages) + '" placeholder="예: 42-45" autocomplete="off"></label>'
       + '<label class="field sm"><span>테스트 요일</span><select data-change="lesson.hwTestDay" data-field="lesson.hwTestDay" data-cid="' + cid + '" data-date="' + date + '">'
       + HW_DAYS.map(function (d) { return '<option value="' + d + '"' + (d === hwTestDay ? ' selected' : '') + '>' + d + '</option>'; }).join('')
       + '</select></label>'

@@ -610,7 +610,7 @@
       homework: r.homework_text || '',
       progressReading: r.progress_reading || '', progressGrammar: r.progress_grammar || '', progressWriting: r.progress_writing || '',
       wordName: r.word_test_name || '', readingName: r.reading_test_name || '', grammarName: r.grammar_test_name || '',
-      hwWordDay: hw.wordDay || '', hwReadingS: hw.readingS || '', hwGrammarPages: hw.grammarPages || '', hwTestDay: hw.testDay || '',
+      hwWordDay: hw.wordDay || '', hwReadingS: hw.readingS || '', hwGrammarPages: hw.grammarPages || '', hwWritingPages: hw.writingPages || '', hwTestDay: hw.testDay || '',
       closedAt: r.closed_at || null, updatedAt: r.updated_at
     };
   }
@@ -719,7 +719,8 @@
         legacy_topic: l.topic || '',
         word_test_name: l.wordName || '', reading_test_name: l.readingName || '', grammar_test_name: l.grammarName || '',
         homework_text: l.homework || '',
-        hw_inputs: { wordDay: l.hwWordDay || '', readingS: l.hwReadingS || '', grammarPages: l.hwGrammarPages || '', testDay: l.hwTestDay || '' },
+        // v2.1.6: 영작 p.(writingPages) 추가 — lessons.hw_inputs jsonb 안에 같이 저장하므로 DB 스키마 변경 없음
+        hw_inputs: { wordDay: l.hwWordDay || '', readingS: l.hwReadingS || '', grammarPages: l.hwGrammarPages || '', writingPages: l.hwWritingPages || '', testDay: l.hwTestDay || '' },
         closed_at: l.closedAt || null
       };
     });
@@ -1367,7 +1368,7 @@
       const key = D.lessonKey(cid, date);
       let ex = st.lessons[key]; let isNew = false;
       if (!ex) { ex = D.ensureLesson(cid, date); isNew = true; }
-      const fields = ['topic', 'homework', 'progressReading', 'progressGrammar', 'progressWriting', 'wordName', 'readingName', 'grammarName', 'hwWordDay', 'hwReadingS', 'hwGrammarPages', 'hwTestDay'];
+      const fields = ['topic', 'homework', 'progressReading', 'progressGrammar', 'progressWriting', 'wordName', 'readingName', 'grammarName', 'hwWordDay', 'hwReadingS', 'hwGrammarPages', 'hwWritingPages', 'hwTestDay'];
       let filled = false;
       fields.forEach(function (f) {
         if ((ex[f] === undefined || ex[f] === '' || ex[f] === null) && sl[f]) { ex[f] = sl[f]; filled = true; }
