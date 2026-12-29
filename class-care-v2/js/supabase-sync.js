@@ -580,9 +580,15 @@
 
   function classFromRow(r) {
     const sc = r.schedule_json || {}; const meta = r.meta || {};
+    const ps = meta.passScore === undefined || meta.passScore === null ? 80 : meta.passScore;
     return {
       id: r.id, name: r.name || '', days: Array.isArray(sc.days) ? sc.days.map(Number) : [], time: sc.time || '',
-      passScore: meta.passScore === undefined || meta.passScore === null ? 80 : meta.passScore,
+      passScore: ps,
+      // v2.1.4: 과목별 통과 기준 점수 — classes.meta(jsonb) 안에 함께 저장하므로 DB 스키마 변경 없음.
+      //   예전 반(meta에 passScore만 있음)은 세 과목 모두 passScore로 시작한다.
+      passWord: meta.passWord === undefined || meta.passWord === null ? ps : meta.passWord,
+      passReading: meta.passReading === undefined || meta.passReading === null ? ps : meta.passReading,
+      passGrammar: meta.passGrammar === undefined || meta.passGrammar === null ? ps : meta.passGrammar,
       memo: meta.memo || '', isSample: !!meta.isSample,
       // v2.1.2: 문제집 이름 4칸 — classes.meta(jsonb) 안에 함께 저장하므로 DB 스키마 변경 없음
       bookWord: String(meta.bookWord || ''), bookReading: String(meta.bookReading || ''), bookGrammar: String(meta.bookGrammar || ''), bookWriting: String(meta.bookWriting || ''),
@@ -683,7 +689,7 @@
         id: c.id, academy_id: aid, name: c.name || '',
         schedule_json: { days: Array.isArray(c.days) ? c.days.slice() : [], time: c.time || '' },
         sort_order: i,
-        meta: { passScore: D.passScore(c), memo: c.memo || '', isSample: !!c.isSample,
+        meta: { passScore: D.passScoreOf(c, 'word'), passWord: D.passScoreOf(c, 'word'), passReading: D.passScoreOf(c, 'reading'), passGrammar: D.passScoreOf(c, 'grammar'), memo: c.memo || '', isSample: !!c.isSample,
           bookWord: String(c.bookWord || '').trim(), bookReading: String(c.bookReading || '').trim(), bookGrammar: String(c.bookGrammar || '').trim(), bookWriting: String(c.bookWriting || '').trim() }
       };
     });
@@ -1335,7 +1341,7 @@
       if (!ex) {
         ex = {
           id: U.uid('cls'), name: c.name || '반', days: Array.isArray(c.days) ? c.days.map(Number) : [],
-          time: c.time || '', passScore: D.passScore(c), memo: c.memo || '', isSample: false,
+          time: c.time || '', passScore: D.passScoreOf(c, 'word'), passWord: D.passScoreOf(c, 'word'), passReading: D.passScoreOf(c, 'reading'), passGrammar: D.passScoreOf(c, 'grammar'), memo: c.memo || '', isSample: false,
           bookWord: String(c.bookWord || '').trim(), bookReading: String(c.bookReading || '').trim(), bookGrammar: String(c.bookGrammar || '').trim(), bookWriting: String(c.bookWriting || '').trim(),
           createdAt: c.createdAt || nowIso(), updatedAt: nowIso()
         };

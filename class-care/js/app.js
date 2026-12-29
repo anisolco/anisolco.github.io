@@ -478,7 +478,7 @@
         const stats = classDayStats(cls, date, stu);
         const closed = les && les.closedAt;
         h += '<div class="card cls-card">'
-          + '<div class="cls-top"><div><div class="cls-name">' + U.esc(cls.name) + (cls.isSample ? ' <span class="chip-sample">예시</span>' : '') + '</div><div class="cls-meta">' + U.esc(U.daysLabel(cls.days)) + ' · ' + U.esc(cls.time || '시간 미정') + ' · 학생 ' + stu.length + '명 · 기준 ' + D.passScore(cls) + '점</div></div>'
+          + '<div class="cls-top"><div><div class="cls-name">' + U.esc(cls.name) + (cls.isSample ? ' <span class="chip-sample">예시</span>' : '') + '</div><div class="cls-meta">' + U.esc(U.daysLabel(cls.days)) + ' · ' + U.esc(cls.time || '시간 미정') + ' · 학생 ' + stu.length + '명 · ' + D.classPassText(cls) + '</div></div>'
           + '<span class="pill ' + (closed ? 'sage' : 'neutral') + '">' + (closed ? '수업 마감 ✓' : '입력 전') + '</span></div>'
           + '<div class="cls-topic">' + (function () {
             const tp = les ? String(les.topic || '').trim() : '';
@@ -503,7 +503,7 @@
       openRt.slice(0, 6).forEach(function (rt) {
         const stu = D.getStudent(rt.studentId), cls = D.getClass(rt.classId);
         const att = rt.attempts || [];
-        const detail = rt.firstScore != null ? rt.firstScore + '점 · 기준 ' + (cls ? D.passScore(cls) : 80) : '미응시';
+        const detail = rt.firstScore != null ? rt.firstScore + '점 · 기준 ' + (cls ? D.passScoreOf(cls, rt.testKind) : 80) : '미응시';
         h += '<div class="mini-row"><div class="mini-main"><b>' + U.esc(stu ? stu.name : '?') + '</b> ' + kindTag(rt.testKind) + ' <span class="sub">' + U.esc(cls ? cls.name : '') + ' · ' + detail + '</span></div><span class="mini-detail">' + (att.length ? att.map(function (a) { return a.round + '차 ' + a.score + '점'; }).join(' → ') : '재시 전') + '</span></div>';
       });
       h += '</div>';
@@ -576,9 +576,16 @@
     return '<div class="score-cell"><input class="score-inp' + (has ? '' : ' blank') + '" type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-field="record.' + kind + '" data-sid="' + sid + '" value="' + (has ? U.esc(value) : '') + '" placeholder="100" title="클릭하면 비워져요 · 비운 채로 두면 100점"><span class="score-tag ' + verdict + '" data-tag="' + kind + '">' + (verdict === 'pass' ? '통과' : verdict === 'fail' ? '재시' : '') + '</span></div>';
   }
 
+  // v1.0.13: 수업 입력 상단 통과 기준 안내 — 과목별로 다르면 '통과 기준: 단어 90 · 리딩 80 · 문법 70', 같으면 '통과 기준 80점'
+  function passGuideText(cls) {
+    const w = D.passScoreOf(cls, 'word'), r = D.passScoreOf(cls, 'reading'), g = D.passScoreOf(cls, 'grammar');
+    if (w === r && r === g) return '통과 기준 <b>' + w + '점</b>';
+    return '통과 기준: <b>단어 ' + w + '</b> · <b>리딩 ' + r + '</b> · <b>문법 ' + g + '</b>';
+  }
+
   function inputSummaryHtml(cid, date) {
     const cls = D.getClass(cid); if (!cls) return '';
-    const stu = D.classStudents(cid); const pass = D.passScore(cls);
+    const stu = D.classStudents(cid);
     const lesObj = D.getLesson(cid, date);
     const att = { present: 0, late: 0, absent: 0 }, hw = { done: 0, partial: 0, missing: 0 }, w = [], r = [], g = [];
     stu.forEach(function (s) {
@@ -607,7 +614,7 @@
     const fails = stu.filter(function (s) {
       const rec = D.getRecord(cid, s.id, date);
       if (!rec || D.statusOf(rec) === 'absent') return false;
-      return D.kinds.some(function (k) { return U.isScore(rec[k]) && Number(rec[k]) < pass; });
+      return D.kinds.some(function (k) { return U.isScore(rec[k]) && Number(rec[k]) < D.passScoreOf(cls, k); });
     }).length;
     if (fails) bits.push('<span class="sum-chip fail"><i>재시 대상</i> ' + fails + '명</span>');
     return bits.join('');
@@ -851,7 +858,6 @@
     const wordOn = D.lessonWordOn(lesObj);
     const readingOn = D.lessonReadingOn(lesObj);
     const grammarOn = D.lessonGrammarOn(lesObj);
-    const pass = D.passScore(cls);
     const stu = D.classStudents(cid);
     const onDay = (cls.days || []).indexOf(U.dow(date)) >= 0;
     const closed = les.closedAt;
@@ -899,7 +905,7 @@
       + '<div class="hw-hint">줄바꿈 그대로 저장돼요 · 만든 뒤 여기서 직접 고쳐도 돼요 · 위 <b>테스트</b> 칸(단어·리딩·문법)에 이름을 적은 테스트만 기록되고, 비워 둔 칸은 기록·리포트에 안 들어가요.</div>'
       + '</div>';
     h += '<div class="lesson-foot">'
-      + '<span class="hint">통과 기준 <b>' + pass + '점</b> · <button type="button" class="linklike" data-act="goto" data-view="manage">반 관리에서 변경</button></span>'
+      + '<span class="hint">' + passGuideText(cls) + ' · <button type="button" class="linklike" data-act="goto" data-view="manage">반 관리에서 변경</button></span>'
       + '<span class="hint tip">💡 출결·과제는 기본 출석·완료(다르면 클릭) · 100점 칸을 클릭하면 비워져요 · 비운 채로 두면 100점 · <kbd>Enter</kbd>로 다음 학생!</span>'
       + '</div></section>';
 
@@ -918,7 +924,8 @@
     const cls = D.getClass(cid); if (!cls) return '';
     const stu = D.classStudents(cid); if (!stu.length) return '';
     const lesObj = D.getLesson(cid, date);
-    const pass = D.passScore(cls);
+    // v1.0.13: 과목별 통과 기준 점수 — 단어·리딩·문법 열마다 자기 기준을 쓴다
+    const pPass = { word: D.passScoreOf(cls, 'word'), reading: D.passScoreOf(cls, 'reading'), grammar: D.passScoreOf(cls, 'grammar') };
     const closed = lesObj && lesObj.closedAt;
     const on = { word: D.lessonWordOn(lesObj), reading: D.lessonReadingOn(lesObj), grammar: D.lessonGrammarOn(lesObj) };
     const has = { word: false, reading: false, grammar: false };
@@ -934,9 +941,9 @@
       + '</div></div>';
     h += '<div class="table-wrap"><table class="input-table"><thead><tr>'
       + '<th class="col-no">#</th><th class="col-name">학생</th><th>출결</th><th>과제</th>'
-      + '<th class="col-score' + (colOn('word') ? '' : ' off') + '">단어 <span>/ ' + pass + '</span></th>'
-      + '<th class="col-score' + (colOn('reading') ? '' : ' off') + '">리딩 <span>/ ' + pass + '</span></th>'
-      + '<th class="col-score' + (colOn('grammar') ? '' : ' off') + '">문법 <span>/ ' + pass + '</span></th>'
+      + '<th class="col-score' + (colOn('word') ? '' : ' off') + '">단어 <span>/ ' + pPass.word + '</span></th>'
+      + '<th class="col-score' + (colOn('reading') ? '' : ' off') + '">리딩 <span>/ ' + pPass.reading + '</span></th>'
+      + '<th class="col-score' + (colOn('grammar') ? '' : ' off') + '">문법 <span>/ ' + pPass.grammar + '</span></th>'
       + '<th class="col-comment">한마디</th></tr></thead><tbody>';
     stu.forEach(function (s, i) {
       const r = D.getRecord(cid, s.id, date) || {};
@@ -948,9 +955,9 @@
         + '<td class="col-name"><div class="stu-name">' + U.esc(s.name) + (s.isSample ? ' <span class="chip-sample">예시</span>' : '') + '</div>' + (s.phone ? '<div class="stu-phone">' + U.esc(s.phone) + '</div>' : '') + '</td>'
         + '<td>' + segStatus(stVal) + '</td>'
         + '<td>' + segHw(hwVal) + '</td>'
-        + '<td class="col-score">' + scoreCell('word', r.word, absent, on.word || U.isScore(r.word), pass, s.id) + '</td>'
-        + '<td class="col-score">' + scoreCell('reading', r.reading, absent, on.reading || U.isScore(r.reading), pass, s.id) + '</td>'
-        + '<td class="col-score">' + scoreCell('grammar', r.grammar, absent, on.grammar || U.isScore(r.grammar), pass, s.id) + '</td>'
+        + '<td class="col-score">' + scoreCell('word', r.word, absent, on.word || U.isScore(r.word), pPass.word, s.id) + '</td>'
+        + '<td class="col-score">' + scoreCell('reading', r.reading, absent, on.reading || U.isScore(r.reading), pPass.reading, s.id) + '</td>'
+        + '<td class="col-score">' + scoreCell('grammar', r.grammar, absent, on.grammar || U.isScore(r.grammar), pPass.grammar, s.id) + '</td>'
         + '<td class="col-comment"><input class="comment-inp" type="text" data-field="record.comment" data-cid="' + cid + '" data-sid="' + s.id + '" data-date="' + date + '" value="' + U.esc(r.comment || '') + '" placeholder="예: 발음을 정확히 고쳐 냄"></td>'
         + '</tr>';
     });
@@ -966,7 +973,9 @@
   }
 
   function updateScoreTag(inputEl, value, cid) {
-    const cls = D.getClass(cid); const pass = D.passScore(cls);
+    const cls = D.getClass(cid);
+    const kind = String(inputEl.dataset.field || '').replace('record.', '');
+    const pass = D.passScoreOf(cls, kind);
     const cell = inputEl.closest('.score-cell'); if (!cell) return;
     const tag = cell.querySelector('.score-tag');
     const has = U.isScore(value);
@@ -1036,7 +1045,7 @@
       openRt.forEach(function (rt) {
         const stu = D.getStudent(rt.studentId), cls = D.getClass(rt.classId);
         if (!cls) return;
-        const pass = D.passScore(cls);
+        const pass = D.passScoreOf(cls, rt.testKind);
         const att = rt.attempts || [];
         h += '<div class="card rt-card"><div class="rt-top"><div class="rt-who"><b>' + U.esc(stu ? stu.name : '?') + '</b> <span class="chip-class">' + U.esc(cls.name) + '</span> ' + kindTag(rt.testKind) + ' <span class="rt-exam">' + U.fmtShort(rt.examDate) + (rt.examName ? ' · ' + U.esc(rt.examName) : '') + '</span></div>'
           + '<div class="rt-score">최초 <b>' + (U.isScore(rt.firstScore) ? rt.firstScore + '점' : '미응시') + '</b> <span class="muted">/ 기준 ' + pass + '점</span></div></div>'
@@ -1087,7 +1096,7 @@
   function retestRecord(rid) {
     const rt = D.state.retests.find(function (r) { return r.id === rid; });
     if (!rt) return;
-    const cls = D.getClass(rt.classId); const pass = cls ? D.passScore(cls) : 80;
+    const cls = D.getClass(rt.classId); const pass = cls ? D.passScoreOf(cls, rt.testKind) : 80;
     const inp = document.querySelector('[data-rt-input="' + rid + '"]');
     const raw = inp ? inp.value.trim() : '';
     const sc = U.toScore(raw);
@@ -1171,7 +1180,7 @@
   }
 
   function dailyChips(t, date) {
-    const rec = t.rec; const cls = t.cls; const pass = D.passScore(cls);
+    const rec = t.rec; const cls = t.cls;
     let out = '';
     // v1.0.11: 기록이 있으면 빈칸도 기본값(출석·완료)으로 보여 준다
     const stK = rec ? D.statusOf(rec) : '';
@@ -1181,7 +1190,7 @@
     if (rec && stK !== 'absent') {
       D.kinds.forEach(function (k) {
         if (!U.isScore(rec[k])) return;
-        const ok = Number(rec[k]) >= pass;
+        const ok = Number(rec[k]) >= D.passScoreOf(cls, k);
         out += '<span class="pill ' + (ok ? 'sage' : 'amber') + '">' + D.kindNameKo(k) + ' ' + rec[k] + (ok ? ' 통과' : ' 재시') + '</span>';
       });
     }
@@ -1543,8 +1552,12 @@
       + '<div class="field"><span>수업 요일</span><div class="day-picker">'
       + U.WEEK_ORDER.map(function (d) { return '<button type="button" class="day-btn ' + (days.indexOf(d) >= 0 ? 'active' : '') + '" data-act="cf-day" data-d="' + d + '">' + names[d] + '</button>'; }).join('')
       + '</div></div>'
-      + '<div class="row2"><label class="field"><span>수업 시간</span><input type="text" data-mform="time" value="' + U.esc(f.time || '') + '" placeholder="17:00"></label>'
-      + '<label class="field"><span>통과 기준 점수</span><input type="number" min="0" max="100" data-mform="passScore" value="' + (f.passScore === '' || f.passScore === undefined || f.passScore === null ? 80 : f.passScore) + '"></label></div>'
+      + '<div class="row2"><label class="field"><span>수업 시간</span><input type="text" data-mform="time" value="' + U.esc(f.time || '') + '" placeholder="17:00"></label></div>'
+      // v1.0.13: 과목별 통과 기준 점수 3칸(단어·리딩·문법) — 3열 그리드, 좁은 화면에서도 카드 밖으로 넘치지 않는다
+      + '<div class="pass-grid">' + D.passDefs.map(function (b) {
+        const v = f[b.key];
+        return '<label class="field"><span>' + b.field + '</span><input type="number" min="0" max="100" data-mform="' + b.key + '" value="' + (v === '' || v === undefined || v === null ? 80 : v) + '"></label>';
+      }).join('') + '</div>'
       // v1.0.12: 문제집 이름 4칸(단어·리딩·문법·영작) — 2×2 그리드, 메모는 그대로 아래에
       + '<div class="book-grid">' + D.bookDefs.map(function (b) {
         return '<label class="field"><span>' + b.field + '</span><input type="text" data-mform="' + b.key + '" value="' + U.esc(f[b.key] || '') + '" placeholder="' + b.ph + '"></label>';
@@ -1568,7 +1581,7 @@
       const books = D.classBooksText(c);
       h += '<div class="card class-item ' + (sel && sel.id === c.id ? 'selected' : '') + '" data-act="class-select" data-cid="' + c.id + '">'
         + '<div class="class-item-top"><div class="cls-name">' + U.esc(c.name) + (c.isSample ? ' <span class="chip-sample">예시</span>' : '') + '</div></div>'
-        + '<div class="cls-meta">' + U.esc(U.daysLabel(c.days)) + ' · ' + U.esc(c.time || '시간 미정') + ' · 기준 ' + D.passScore(c) + '점 · 학생 ' + n + '명</div>'
+        + '<div class="cls-meta">' + U.esc(U.daysLabel(c.days)) + ' · ' + U.esc(c.time || '시간 미정') + ' · ' + D.classPassText(c) + ' · 학생 ' + n + '명</div>'
         + (books ? '<div class="cls-books">' + U.esc(books) + '</div>' : '')
         + (c.memo ? '<div class="cls-memo">' + U.esc(c.memo) + '</div>' : '')
         + '<div class="class-item-actions"><button type="button" class="linklike" data-act="class-edit" data-cid="' + c.id + '">수정</button><button type="button" class="linklike danger" data-act="class-del" data-cid="' + c.id + '">삭제</button></div>'
@@ -1826,10 +1839,10 @@
       case 'rep-send-all': await markAllSent(); return;
 
       // --- 반 · 학생 관리
-      case 'class-new': ui.manageForm = { mode: 'new', name: '', days: [], time: '', passScore: 80, memo: '', bookWord: '', bookReading: '', bookGrammar: '', bookWriting: '' }; render(); return;
+      case 'class-new': ui.manageForm = { mode: 'new', name: '', days: [], time: '', passWord: 80, passReading: 80, passGrammar: 80, memo: '', bookWord: '', bookReading: '', bookGrammar: '', bookWriting: '' }; render(); return;
       case 'class-edit': {
         const c = D.getClass(el.dataset.cid); if (!c) return;
-        ui.manageForm = { mode: 'edit', id: c.id, name: c.name, days: (c.days || []).slice(), time: c.time || '', passScore: c.passScore, memo: c.memo || '', bookWord: c.bookWord || '', bookReading: c.bookReading || '', bookGrammar: c.bookGrammar || '', bookWriting: c.bookWriting || '' };
+        ui.manageForm = { mode: 'edit', id: c.id, name: c.name, days: (c.days || []).slice(), time: c.time || '', passWord: D.passScoreOf(c, 'word'), passReading: D.passScoreOf(c, 'reading'), passGrammar: D.passScoreOf(c, 'grammar'), memo: c.memo || '', bookWord: c.bookWord || '', bookReading: c.bookReading || '', bookGrammar: c.bookGrammar || '', bookWriting: c.bookWriting || '' };
         render(); return;
       }
       case 'class-select': ui.manageClassId = el.dataset.cid; if (ui.manageForm && ui.manageForm.mode === 'edit') ui.manageForm = null; render(); return;
@@ -1846,19 +1859,27 @@
         const name = String(f.name || '').trim();
         if (!name) { toast('반 이름을 입력해 주세요.', 'warn'); const elN = document.querySelector('[data-mform="name"]'); if (elN) elN.focus(); return; }
         let ps = Number(f.passScore); if (!isFinite(ps) || ps < 0 || ps > 100) ps = 80;
+        // v1.0.13: 과목별 통과 기준 점수 — 빈칸·범위 밖은 80. passScore에는 단어 기준을 함께 남긴다(예전 데이터 호환).
+        const passNums = {};
+        D.passDefs.forEach(function (b) {
+          const v = f[b.key]; const n = Number(v);
+          passNums[b.key] = (v !== '' && v !== null && v !== undefined && isFinite(n) && n >= 0 && n <= 100) ? n : 80;
+        });
+        ps = passNums.passWord;
         // v1.0.12: 문제집 이름 4칸(빈칸은 빈 문자열로 유지)
         const books = {};
         D.bookDefs.forEach(function (b) { books[b.key] = String(f[b.key] || '').trim(); });
         if (f.mode === 'edit') {
           const c = D.getClass(f.id); if (!c) return;
-          const oldPass = D.passScore(c);
+          const oldPass = [D.passScoreOf(c, 'word'), D.passScoreOf(c, 'reading'), D.passScoreOf(c, 'grammar')].join('|');
           c.name = name; c.days = (f.days || []).slice(); c.time = String(f.time || '').trim(); c.passScore = ps; c.memo = String(f.memo || '').trim();
+          D.passDefs.forEach(function (b) { c[b.key] = passNums[b.key]; });
           D.bookDefs.forEach(function (b) { c[b.key] = books[b.key]; });
-          if (oldPass !== ps) D.reconcileClassAll(c.id);
+          if (oldPass !== [passNums.passWord, passNums.passReading, passNums.passGrammar].join('|')) D.reconcileClassAll(c.id);
           touch(); ui.manageForm = null; render(); toast('반 정보를 수정했어요.', 'ok');
         } else {
           const cid = U.uid('cls');
-          st.classes.push({ id: cid, name: name, days: (f.days || []).slice(), time: String(f.time || '').trim(), passScore: ps, memo: String(f.memo || '').trim(), bookWord: books.bookWord, bookReading: books.bookReading, bookGrammar: books.bookGrammar, bookWriting: books.bookWriting, createdAt: new Date().toISOString() });
+          st.classes.push({ id: cid, name: name, days: (f.days || []).slice(), time: String(f.time || '').trim(), passScore: ps, passWord: passNums.passWord, passReading: passNums.passReading, passGrammar: passNums.passGrammar, memo: String(f.memo || '').trim(), bookWord: books.bookWord, bookReading: books.bookReading, bookGrammar: books.bookGrammar, bookWriting: books.bookWriting, createdAt: new Date().toISOString() });
           ui.manageForm = null; ui.manageClassId = cid;
           ui._focusId = 'newStuName';
           touch(); render(); toast('반을 만들었어요. 학생 이름을 추가해 보세요.', 'ok');

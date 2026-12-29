@@ -44,6 +44,16 @@
       ['bookWord', 'bookReading', 'bookGrammar', 'bookWriting'].forEach(function (k) {
         if (typeof c[k] !== 'string') c[k] = (c[k] === null || c[k] === undefined) ? '' : String(c[k]);
       });
+      // v1.0.13: 과목별 통과 기준 점수(단어·리딩·문법) — 예전 반은 단일 passScore(없으면 80)를 세 과목에 그대로 채운다.
+      const psn = Number(c.passScore);
+      const base = (c.passScore !== '' && c.passScore !== null && c.passScore !== undefined && isFinite(psn) && psn >= 0 && psn <= 100) ? psn : 80;
+      ['passWord', 'passReading', 'passGrammar'].forEach(function (k) {
+        const v = c[k];
+        const n = Number(v);
+        if (v === '' || v === null || v === undefined || !isFinite(n) || n < 0 || n > 100) c[k] = base;
+        else c[k] = n;
+      });
+      if (c.passScore === '' || c.passScore === null || c.passScore === undefined || !isFinite(psn)) c.passScore = c.passWord;
     });
     return st;
   }
@@ -53,7 +63,7 @@
     const d2 = (d + 2) % 7;
     const cid = U.uid('cls');
     st.classes.push({
-      id: cid, name: '중2 영어 화목반', days: [d, d2], time: '17:00', passScore: 80,
+      id: cid, name: '중2 영어 화목반', days: [d, d2], time: '17:00', passScore: 80, passWord: 80, passReading: 80, passGrammar: 80,
       memo: '예시 반이에요. 이름·요일·시간을 우리 반에 맞게 바꿔 보세요.',
       isSample: true, createdAt: new Date().toISOString()
     });
@@ -83,6 +93,32 @@
       if (v === '' || v === null || v === undefined) return 80;
       const n = Number(v);
       return isFinite(n) ? n : 80;
+    },
+    // v1.0.13: 과목별 통과 기준 점수 — 단어(passWord) · 리딩(passReading) · 문법(passGrammar).
+    //   값이 없거나 0~100을 벗어나면 기존 단일 passScore(예전 반 하위 호환)를 쓴다.
+    passScoreOf: function (cls, kind) {
+      if (!cls) return 80;
+      const k = kind === 'reading' ? 'passReading' : kind === 'grammar' ? 'passGrammar' : kind === 'word' ? 'passWord' : '';
+      if (k) {
+        const v = cls[k];
+        if (v !== '' && v !== null && v !== undefined) {
+          const n = Number(v);
+          if (isFinite(n) && n >= 0 && n <= 100) return n;
+        }
+      }
+      return S.passScore(cls);
+    },
+    passDefs: [
+      { key: 'passWord', kind: 'word', label: '단어', field: '단어 통과 점수' },
+      { key: 'passReading', kind: 'reading', label: '리딩', field: '리딩 통과 점수' },
+      { key: 'passGrammar', kind: 'grammar', label: '문법', field: '문법 통과 점수' }
+    ],
+    // 반 목록 카드용 1줄 요약 — 셋이 같으면 '기준 80점', 다르면 '단어 90 · 리딩 80 · 문법 70'
+    classPassText: function (cls) {
+      if (!cls) return '';
+      const w = S.passScoreOf(cls, 'word'), r = S.passScoreOf(cls, 'reading'), g = S.passScoreOf(cls, 'grammar');
+      if (w === r && r === g) return '기준 ' + w + '점';
+      return '단어 ' + w + ' · 리딩 ' + r + ' · 문법 ' + g;
     },
     // v1.0.12: 반별 문제집 이름 4칸(단어·리딩·문법·영작). cls.bookWord / bookReading / bookGrammar / bookWriting
     bookDefs: [
@@ -168,11 +204,11 @@
       if (!cls) return;
       const r = st.records[recKey(cid, sid, date)];
       const l = st.lessons[lessonKey(cid, date)] || null;
-      const pass = S.passScore(cls);
       const attended = !!(r && S.statusOf(r) !== 'absent');
 
       S.kinds.forEach(function (kind) {
         const enabled = S.lessonKindOn(l, kind);
+        const pass = S.passScoreOf(cls, kind);
         const v = (attended && enabled) ? S.verdict(r[kind], pass) : '';
         const need = v === 'fail';
         const existing = st.retests.find(function (x) {
@@ -355,7 +391,7 @@
     // 월간 통계
     monthStats: function (cls, stu, month) {
       const st = S.state;
-      const pass = S.passScore(cls);
+      const passWord = S.passScoreOf(cls, 'word'), passReading = S.passScoreOf(cls, 'reading'), passGrammar = S.passScoreOf(cls, 'grammar');
       const recs = [];
       Object.keys(st.records).forEach(function (k) {
         const r = st.records[k];
@@ -411,7 +447,7 @@
       });
       lessons.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       return {
-        month: month, pass: pass, recCount: recs.length,
+        month: month, pass: passWord, passWord: passWord, passReading: passReading, passGrammar: passGrammar, recCount: recs.length,
         att: att, attTotal: attTotal, attRate: attTotal ? Math.round(att.present / attTotal * 100) : null,
         hw: hw, hwTotal: hwTotal, hwRate: hwTotal ? Math.round((hw.done + hw.partial * 0.5) / hwTotal * 100) : null,
         word: { count: word.length, avg: avg(word), max: mm(word).max, min: mm(word).min, list: word },
@@ -448,8 +484,8 @@
       const roster = [['반', '요일', '시간', '통과 기준', '학생 이름', '학부모 연락처']];
       st.classes.forEach(function (c) {
         const ss = st.students.filter(function (s) { return s.classId === c.id; });
-        if (!ss.length) roster.push([c.name, U.daysLabel(c.days), c.time || '', S.passScore(c), '', '']);
-        ss.forEach(function (s) { roster.push([c.name, U.daysLabel(c.days), c.time || '', S.passScore(c), s.name, s.phone || '']); });
+        if (!ss.length) roster.push([c.name, U.daysLabel(c.days), c.time || '', S.classPassText(c), '', '']);
+        ss.forEach(function (s) { roster.push([c.name, U.daysLabel(c.days), c.time || '', S.classPassText(c), s.name, s.phone || '']); });
       });
 
       const log = [['날짜', '요일', '반', '학생', '출결', '과제', '단어', '리딩', '문법', '재시', '보강', '코멘트', '오늘 진도', '다음 숙제', '리포트']];

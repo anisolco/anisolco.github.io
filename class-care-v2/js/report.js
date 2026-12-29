@@ -18,7 +18,6 @@
   R.generateDaily = function (st, cls, student, date) {
     const rec = st.records[S.recKey(cls.id, student.id, date)] || null;
     const les = st.lessons[S.lessonKey(cls.id, date)] || null;
-    const pass = S.passScore(cls);
     const set = st.settings || {};
     const academy = (set.academyName || '').trim();
     const teacher = (set.teacherName || '').trim();
@@ -84,10 +83,12 @@
         if (!U.isScore(rec[kind])) return;
         anyRec = true;
         const sc = Number(rec[kind]);
-        if (sc >= pass) {
-          lines.push('· ' + label + ' : ' + sc + '점 (통과 기준 ' + pass + '점) — 통과! 잘했어요 👏');
+        // v2.1.4: 과목별 통과 기준 점수 — 단어는 passWord, 리딩은 passReading, 문법은 passGrammar
+        const kpass = S.passScoreOf(cls, kind);
+        if (sc >= kpass) {
+          lines.push('· ' + label + ' : ' + sc + '점 (통과 기준 ' + kpass + '점) — 통과! 잘했어요 👏');
         } else {
-          lines.push('· ' + label + ' : ' + sc + '점 (통과 기준 ' + pass + '점) — 기준까지 ' + (pass - sc) + '점, 아쉽게 조금 모자랐어요. 재시로 꼭 마무리할게요.');
+          lines.push('· ' + label + ' : ' + sc + '점 (통과 기준 ' + kpass + '점) — 기준까지 ' + (kpass - sc) + '점, 아쉽게 조금 모자랐어요. 재시로 꼭 마무리할게요.');
           retestOpen = true;
         }
       });
@@ -168,7 +169,7 @@
     lines.push('');
     lines.push('📝 단어 테스트');
     if (stats.word.count) {
-      lines.push('· 평균 ' + stats.word.avg + '점 (응시 ' + stats.word.count + '회 · 최고 ' + stats.word.max + '점 · 최저 ' + stats.word.min + '점 · 통과 기준 ' + stats.pass + '점)');
+      lines.push('· 평균 ' + stats.word.avg + '점 (응시 ' + stats.word.count + '회 · 최고 ' + stats.word.max + '점 · 최저 ' + stats.word.min + '점 · 통과 기준 ' + (stats.passWord !== undefined ? stats.passWord : stats.pass) + '점)');
       lines.push('· ' + scoreListLine(stats.word.list));
     } else {
       lines.push('· 이번 달 응시 기록이 없어요.');
@@ -177,7 +178,7 @@
     lines.push('');
     lines.push('📖 리딩 테스트');
     if (stats.reading.count) {
-      lines.push('· 평균 ' + stats.reading.avg + '점 (응시 ' + stats.reading.count + '회 · 최고 ' + stats.reading.max + '점 · 최저 ' + stats.reading.min + '점 · 통과 기준 ' + stats.pass + '점)');
+      lines.push('· 평균 ' + stats.reading.avg + '점 (응시 ' + stats.reading.count + '회 · 최고 ' + stats.reading.max + '점 · 최저 ' + stats.reading.min + '점 · 통과 기준 ' + (stats.passReading !== undefined ? stats.passReading : stats.pass) + '점)');
       lines.push('· ' + scoreListLine(stats.reading.list));
     } else {
       lines.push('· 이번 달 응시 기록이 없어요.');
@@ -191,7 +192,7 @@
     if (gd.count || !gParts.length) {
       lines.push('✏️ 문법 테스트');
       if (gd.count) {
-        lines.push('· 평균 ' + gd.avg + '점 (응시 ' + gd.count + '회 · 최고 ' + gd.max + '점 · 최저 ' + gd.min + '점 · 통과 기준 ' + stats.pass + '점)');
+        lines.push('· 평균 ' + gd.avg + '점 (응시 ' + gd.count + '회 · 최고 ' + gd.max + '점 · 최저 ' + gd.min + '점 · 통과 기준 ' + (stats.passGrammar !== undefined ? stats.passGrammar : stats.pass) + '점)');
         lines.push('· ' + scoreListLine(gd.list));
       } else {
         lines.push('· 이번 달 응시 기록이 없어요.');
@@ -245,26 +246,30 @@
   // meta: { n: 학생명, cn: 반 이름, m: 'YYYY-MM', tn: 담당 선생님, ac: 학원명 } — 성적표 머리글
   R.monthlyDetail = function (stats, meta) {
     const pass = stats.pass;
+    // v2.1.4: 과목별 통과 기준 점수(예전 페이로드는 pass 하나만 있음 → pass로 대체)
+    const pw = (stats.passWord !== undefined && stats.passWord !== null) ? Number(stats.passWord) : pass;
+    const pr = (stats.passReading !== undefined && stats.passReading !== null) ? Number(stats.passReading) : pass;
+    const pg = (stats.passGrammar !== undefined && stats.passGrammar !== null) ? Number(stats.passGrammar) : pass;
     const gd = stats.grammarDaily || { count: 0, avg: null, max: null, min: null, list: [] };
-    function item(x, name) {
+    function item(x, name, kpass) {
       // v2.0.1: n(시험범위) · rt(재시 결과) — 예전 데이터에는 없으므로 빈 문자열로 채운다
-      return { d: x.date, s: x.score, ok: Number(x.score) >= pass, n: x.n || name || '', rt: x.rt || '' };
+      return { d: x.date, s: x.score, ok: Number(x.score) >= kpass, n: x.n || name || '', rt: x.rt || '' };
     }
     const out = {
-      pass: pass,
+      pass: pass, pw: pw, pr: pr, pg: pg,
       at: { p: stats.att.present, l: stats.att.late, a: stats.att.absent, r: stats.attRate },
       hw: { d: stats.hw.done, p: stats.hw.partial, m: stats.hw.missing, r: stats.hwRate },
       word: {
         c: stats.word.count, avg: stats.word.avg, max: stats.word.max, min: stats.word.min,
-        items: (stats.word.list || []).map(function (x) { return item(x); })
+        items: (stats.word.list || []).map(function (x) { return item(x, '', pw); })
       },
       reading: {
         c: stats.reading.count, avg: stats.reading.avg, max: stats.reading.max, min: stats.reading.min,
-        items: (stats.reading.list || []).map(function (x) { return item(x); })
+        items: (stats.reading.list || []).map(function (x) { return item(x, '', pr); })
       },
       grammarDaily: {
         c: gd.count, avg: gd.avg, max: gd.max, min: gd.min,
-        items: (gd.list || []).map(function (x) { return item(x, x.name || ''); })
+        items: (gd.list || []).map(function (x) { return item(x, x.name || '', pg); })
       },
       grammar: stats.grammar.map(function (v) { return U.isScore(v) ? Number(v) : null; }),
       gAvg: stats.gAvg,
@@ -315,6 +320,11 @@
     d = d || {}; ctx = ctx || {};
     const hdr = Object.assign({}, ctx, d.h || {});
     const pass = (d.pass !== undefined && d.pass !== null) ? Number(d.pass) : 80;
+    // v2.1.4: 성적표 과목별 통과 판정 — 과목별 기준(pw·pr·pg)이 있으면 그 값으로, 예전 링크는 pass 하나로
+    function passOf(kind) {
+      const v = kind === 'word' ? d.pw : kind === 'reading' ? d.pr : kind === 'grammar' ? d.pg : undefined;
+      return (v !== undefined && v !== null) ? Number(v) : pass;
+    }
     const MIN_ROWS = 7;
     const wItems = (d.word && d.word.items) || [];
     const rItems = (d.reading && d.reading.items) || [];
@@ -342,7 +352,7 @@
             + '<tr class="ss-row-b ss-blank ss-filler"><th class="ss-kind">재시</th><td class="ss-val"></td></tr>';
           continue;
         }
-        const ok = (x.ok === undefined || x.ok === null) ? (Number(x.s) >= pass) : !!x.ok;
+        const ok = (x.ok === undefined || x.ok === null) ? (Number(x.s) >= passOf(kind)) : !!x.ok;
         const nTxt = x.n || '';
         const rt = x.rt || '';
         const rtCls = !rt ? '' : (rt.indexOf('통과') >= 0 ? ' pass' : ' open');

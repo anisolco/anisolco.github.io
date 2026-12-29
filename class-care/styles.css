@@ -478,7 +478,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .manage-left { display: flex; flex-direction: column; gap: 12px; }
 .class-form h3 { font-size: 15px; font-weight: 800; color: var(--navy); margin-bottom: 12px; }
 .class-form .field { margin-bottom: 10px; }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.row2 .field { min-width: 0; margin-bottom: 0; }
+.row2 input { width: 100%; min-width: 0; }
+/* v1.0.13: 과목별 통과 기준 점수 3칸(단어·리딩·문법) — 3열 그리드, 카드 밖으로 넘치지 않는다 */
+.pass-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; margin-bottom: 10px; }
+.pass-grid .field { margin-bottom: 0; min-width: 0; }
+.pass-grid input { width: 100%; min-width: 0; }
+.pass-grid .field > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* v1.0.12: 문제집 이름 4칸(단어·리딩·문법·영작) 2×2 그리드 */
 .book-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-bottom: 10px; }
 .book-grid .field { margin-bottom: 0; min-width: 0; }

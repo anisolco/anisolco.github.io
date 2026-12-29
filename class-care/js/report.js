@@ -18,7 +18,6 @@
   R.generateDaily = function (st, cls, student, date) {
     const rec = st.records[S.recKey(cls.id, student.id, date)] || null;
     const les = st.lessons[S.lessonKey(cls.id, date)] || null;
-    const pass = S.passScore(cls);
     const set = st.settings || {};
     const academy = (set.academyName || '').trim();
     const teacher = (set.teacherName || '').trim();
@@ -84,10 +83,12 @@
         if (!U.isScore(rec[kind])) return;
         anyRec = true;
         const sc = Number(rec[kind]);
-        if (sc >= pass) {
-          lines.push('· ' + label + ' : ' + sc + '점 (통과 기준 ' + pass + '점) — 통과! 잘했어요 👏');
+        // v1.0.13: 과목별 통과 기준 점수 — 단어는 passWord, 리딩은 passReading, 문법은 passGrammar
+        const kpass = S.passScoreOf(cls, kind);
+        if (sc >= kpass) {
+          lines.push('· ' + label + ' : ' + sc + '점 (통과 기준 ' + kpass + '점) — 통과! 잘했어요 👏');
         } else {
-          lines.push('· ' + label + ' : ' + sc + '점 (통과 기준 ' + pass + '점) — 기준까지 ' + (pass - sc) + '점, 아쉽게 조금 모자랐어요. 재시로 꼭 마무리할게요.');
+          lines.push('· ' + label + ' : ' + sc + '점 (통과 기준 ' + kpass + '점) — 기준까지 ' + (kpass - sc) + '점, 아쉽게 조금 모자랐어요. 재시로 꼭 마무리할게요.');
           retestOpen = true;
         }
       });
@@ -168,7 +169,7 @@
     lines.push('');
     lines.push('📝 단어 테스트');
     if (stats.word.count) {
-      lines.push('· 평균 ' + stats.word.avg + '점 (응시 ' + stats.word.count + '회 · 최고 ' + stats.word.max + '점 · 최저 ' + stats.word.min + '점 · 통과 기준 ' + stats.pass + '점)');
+      lines.push('· 평균 ' + stats.word.avg + '점 (응시 ' + stats.word.count + '회 · 최고 ' + stats.word.max + '점 · 최저 ' + stats.word.min + '점 · 통과 기준 ' + (stats.passWord !== undefined ? stats.passWord : stats.pass) + '점)');
       lines.push('· ' + scoreListLine(stats.word.list));
     } else {
       lines.push('· 이번 달 응시 기록이 없어요.');
@@ -177,7 +178,7 @@
     lines.push('');
     lines.push('📖 리딩 테스트');
     if (stats.reading.count) {
-      lines.push('· 평균 ' + stats.reading.avg + '점 (응시 ' + stats.reading.count + '회 · 최고 ' + stats.reading.max + '점 · 최저 ' + stats.reading.min + '점 · 통과 기준 ' + stats.pass + '점)');
+      lines.push('· 평균 ' + stats.reading.avg + '점 (응시 ' + stats.reading.count + '회 · 최고 ' + stats.reading.max + '점 · 최저 ' + stats.reading.min + '점 · 통과 기준 ' + (stats.passReading !== undefined ? stats.passReading : stats.pass) + '점)');
       lines.push('· ' + scoreListLine(stats.reading.list));
     } else {
       lines.push('· 이번 달 응시 기록이 없어요.');
@@ -191,7 +192,7 @@
     if (gd.count || !gParts.length) {
       lines.push('✏️ 문법 테스트');
       if (gd.count) {
-        lines.push('· 평균 ' + gd.avg + '점 (응시 ' + gd.count + '회 · 최고 ' + gd.max + '점 · 최저 ' + gd.min + '점 · 통과 기준 ' + stats.pass + '점)');
+        lines.push('· 평균 ' + gd.avg + '점 (응시 ' + gd.count + '회 · 최고 ' + gd.max + '점 · 최저 ' + gd.min + '점 · 통과 기준 ' + (stats.passGrammar !== undefined ? stats.passGrammar : stats.pass) + '점)');
         lines.push('· ' + scoreListLine(gd.list));
       } else {
         lines.push('· 이번 달 응시 기록이 없어요.');
@@ -245,22 +246,26 @@
   // → 학부모 전용 링크(payload.d)와 리포트 화면이 같은 구조를 함께 쓴다.
   R.monthlyDetail = function (stats) {
     const pass = stats.pass;
+    // v1.0.13: 과목별 통과 기준 점수(예전 페이로드는 pass 하나만 있음 → pass로 대체)
+    const pw = (stats.passWord !== undefined && stats.passWord !== null) ? Number(stats.passWord) : pass;
+    const pr = (stats.passReading !== undefined && stats.passReading !== null) ? Number(stats.passReading) : pass;
+    const pg = (stats.passGrammar !== undefined && stats.passGrammar !== null) ? Number(stats.passGrammar) : pass;
     const gd = stats.grammarDaily || { count: 0, avg: null, max: null, min: null, list: [] };
     return {
-      pass: pass,
+      pass: pass, pw: pw, pr: pr, pg: pg,
       at: { p: stats.att.present, l: stats.att.late, a: stats.att.absent, r: stats.attRate },
       hw: { d: stats.hw.done, p: stats.hw.partial, m: stats.hw.missing, r: stats.hwRate },
       word: {
         c: stats.word.count, avg: stats.word.avg, max: stats.word.max, min: stats.word.min,
-        items: (stats.word.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass }; })
+        items: (stats.word.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pw }; })
       },
       reading: {
         c: stats.reading.count, avg: stats.reading.avg, max: stats.reading.max, min: stats.reading.min,
-        items: (stats.reading.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass }; })
+        items: (stats.reading.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pr }; })
       },
       grammarDaily: {
         c: gd.count, avg: gd.avg, max: gd.max, min: gd.min,
-        items: (gd.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pass, n: x.name || '' }; })
+        items: (gd.list || []).map(function (x) { return { d: x.date, s: x.score, ok: Number(x.score) >= pg, n: x.name || '' }; })
       },
       grammar: stats.grammar.map(function (v) { return U.isScore(v) ? Number(v) : null; }),
       gAvg: stats.gAvg,
