@@ -646,7 +646,7 @@
     const cid = CC.ui.inputClassId, date = CC.ui.inputDate;
     return {
       wordDay: normHwProg(val('lesson.hwWordDay'), /^day\s*/i),
-      readingS: normHwProg(val('lesson.hwReadingS'), /^s\s*(?=\d)/i),
+      readingS: normHwProg(val('lesson.hwReadingS')),   // v1.0.17: S 자동 제거 없음 — 35 그대로 / S35 그대로
       grammarPages: normHwProg(val('lesson.hwGrammarPages'), /^p\.?\s*/i),
       writingPages: normHwProg(val('lesson.hwWritingPages'), /^p\.?\s*/i),
       testDay: val('lesson.hwTestDay').trim() || defaultHwTestDay(date, D.getClass(cid))
@@ -659,14 +659,16 @@
   // v1.0.15: 영작 p. 추가 — 기본 양식에 '4. 영작' 칸을 넣는다. 저장된 커스텀 양식(hwTemplate)은 그대로 두고 덮어쓰지 않는다.
   // v1.0.16: 빈 과목 제외·번호 재정렬 — 숙제를 만들 때 값이 비어 있는 과목({단어DAY}·{리딩S}·{문법페이지}·{영작페이지})의
   // 블록·줄은 빼고 남은 번호를 1. 2. 3. …으로 다시 매긴다 (omitEmptyHwItems).
-  // 예전 14줄 기본 양식(영작 칸 없음)은 LEGACY_HW_TEMPLATE 로 따로 기억해 둔다.
-  function defaultHwTemplate(withWriting) {
+  // v1.0.17: 숙제 안내의 하드코딩된 '리딩 S' 에서 S 제거 — 기본 양식은 '2. 리딩 {리딩S}' / '2. 리딩 {리딩S} 해석 5문장…'.
+  //   치환 변수 {리딩S} 와 저장 필드 lesson.hwReadingS 는 호환성을 위해 그대로 둔다.
+  // 예전 14줄 기본 양식(영작 칸 없음 · S 포함)은 LEGACY_HW_TEMPLATE 로 따로 기억해 둔다.
+  function hwTemplateText(withWriting, withS) {
     const lines = [
       '<{날짜} {요일} 숙제>',
       '1. 워드마스터 단어 day{단어DAY}외우기',
       ' 1) 영어 듣고 영, 뜻 2번씩 적기',
       '',
-      '2. 리딩S{리딩S}',
+      withS ? '2. 리딩S{리딩S}' : '2. 리딩 {리딩S}',
       '1) 어려운 문장 2개 이상 골라서 영,뜻 쓰기',
       '2) 단어 모르는 것 5개 이상 골라서 영뜻 2번씩 쓰고 외우기',
       '3) 본문 소리내어 읽기 2번 연습하기',
@@ -675,11 +677,14 @@
       '1) 본책 p.{문법페이지} 풀기'
     ];
     if (withWriting !== false) lines.push('', '4. 영작', '1) 본책 p.{영작페이지} 풀기', '');
-    lines.push('[{테스트요일} 테스트]', '1. 단어 DAY{단어DAY} 영어 듣고 영,뜻 적기', '2. 리딩 S{리딩S} 해석 5문장, 단어 뜻 쓰기');
+    lines.push('[{테스트요일} 테스트]', '1. 단어 DAY{단어DAY} 영어 듣고 영,뜻 적기',
+      withS ? '2. 리딩 S{리딩S} 해석 5문장, 단어 뜻 쓰기' : '2. 리딩 {리딩S} 해석 5문장, 단어 뜻 쓰기');
     return lines.join('\n');
   }
+  function defaultHwTemplate(withWriting) { return hwTemplateText(withWriting, false); }
   const DEFAULT_HW_TEMPLATE = defaultHwTemplate(true);
-  const LEGACY_HW_TEMPLATE = defaultHwTemplate(false);
+  const LEGACY_HW_TEMPLATE = hwTemplateText(false, true);              // 예전 14줄 기본 양식(영작 없음 · S 포함)
+  const LEGACY_HW_TEMPLATE_WITH_WRITING = hwTemplateText(true, true);  // v1.0.15~16 기본 양식(S 포함)
   const HW_TEMPLATE_VARS = ['{날짜}', '{요일}', '{단어DAY}', '{리딩S}', '{문법페이지}', '{영작페이지}', '{테스트요일}'];
   const HW_TEMPLATE_RE = /\{(날짜|요일|단어DAY|리딩S|문법페이지|영작페이지|테스트요일)\}/g;
   // v1.0.16: 값이 비면 그 항목을 빼는 치환 칸 (날짜·요일·테스트요일은 늘 값이 있어 빠지지 않는다)
@@ -701,7 +706,8 @@
   function hwTemplateFor(p) {
     const t = D.state && D.state.settings && D.state.settings.hwTemplate;
     if (typeof t === 'string' && t.trim()) {
-      if (normHwTpl(t) === normHwTpl(LEGACY_HW_TEMPLATE)) return DEFAULT_HW_TEMPLATE;
+      const nt = normHwTpl(t);
+      if (nt === normHwTpl(LEGACY_HW_TEMPLATE) || nt === normHwTpl(LEGACY_HW_TEMPLATE_WITH_WRITING)) return DEFAULT_HW_TEMPLATE;
       return t;
     }
     return DEFAULT_HW_TEMPLATE;
@@ -852,7 +858,7 @@
     function val(field) { const el = document.querySelector('[data-field="' + field + '"]'); return el ? String(el.value || '').trim() : ''; }
     return {
       wordDay: normHwProg(val('lesson.hwWordDay'), /^day\s*/i) || '11',
-      readingS: normHwProg(val('lesson.hwReadingS'), /^s\s*(?=\d)/i) || '1',
+      readingS: normHwProg(val('lesson.hwReadingS')) || '1',
       grammarPages: normHwProg(val('lesson.hwGrammarPages'), /^p\.?\s*/i) || '21-23',
       writingPages: normHwProg(val('lesson.hwWritingPages'), /^p\.?\s*/i) || '42-45',
       testDay: val('lesson.hwTestDay') || '금요일'
@@ -944,7 +950,7 @@
     const l = D.ensureLesson(cid, date);
     const p = readHwQuick();
     if (!p.wordDay && !p.readingS && !p.grammarPages && !p.writingPages) {
-      toast('단어 Day·리딩 S·문법 p.·영작 p. 값을 하나 이상 먼저 넣어 주세요.', 'warn');
+      toast('단어 Day·리딩·문법 p.·영작 p. 값을 하나 이상 먼저 넣어 주세요.', 'warn');
       return;
     }
     const tplUsed = hwTemplateFor(p);
@@ -1051,7 +1057,7 @@
       + '<div class="hw-block-head"><span class="hw-block-title">다음 숙제 안내 <em>(공통)</em></span><span class="hw-block-note">진도만 넣고 <b>기본 양식 적용</b>을 누르면 숙제 양식이 자동으로 만들어져요 · 비워 둔 과목은 빼고 번호를 다시 매겨요</span></div>'
       + '<div class="hw-quick">'
       + '<label class="field sm"><span>단어 Day</span><input type="text" data-field="lesson.hwWordDay" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwWordDay) + '" placeholder="예: 24" autocomplete="off"></label>'
-      + '<label class="field sm"><span>리딩 S</span><input type="text" data-field="lesson.hwReadingS" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwReadingS) + '" placeholder="예: 35" autocomplete="off"></label>'
+      + '<label class="field sm"><span>리딩</span><input type="text" data-field="lesson.hwReadingS" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwReadingS) + '" placeholder="예: 35" autocomplete="off"></label>'
       + '<label class="field sm"><span>문법 본책 p.</span><input type="text" data-field="lesson.hwGrammarPages" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwGrammarPages) + '" placeholder="예: 52-57" autocomplete="off"></label>'
       + '<label class="field sm"><span>영작 p.</span><input type="text" data-field="lesson.hwWritingPages" data-cid="' + cid + '" data-date="' + date + '" value="' + U.esc(hwWritingPages) + '" placeholder="예: 42-45" autocomplete="off"></label>'
       + '<label class="field sm"><span>테스트 요일</span><select data-change="lesson.hwTestDay" data-field="lesson.hwTestDay" data-cid="' + cid + '" data-date="' + date + '">'
